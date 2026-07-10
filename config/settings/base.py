@@ -55,7 +55,7 @@ INSTALLED_APPS: list[str] = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 # Middleware
 # ----------------------------------------------------------------------
 MIDDLEWARE: list[str] = [
-    MIDDLEWARE = [
+    
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # 📱 Línea para los estilos en el celular
     "django.contrib.sessions.middleware.SessionMiddleware",
