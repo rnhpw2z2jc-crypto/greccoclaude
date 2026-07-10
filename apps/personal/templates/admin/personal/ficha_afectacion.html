@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Acta de Afectación de Equipamiento — GRECCO</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 20mm 20mm 20mm 20mm;
+        }
+        body {
+            font-family: 'Arial', 'Helvetica', sans-serif;
+            color: #111111;
+            line-height: 1.6;
+            font-size: 10.5pt;
+            background-color: #ffffff;
+        }
+        .header-table {
+            width: 100%;
+            border: none;
+            margin-bottom: 30px;
+        }
+        .header-text {
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 10pt;
+            letter-spacing: 0.5px;
+            line-height: 1.4;
+            text-align: center;
+        }
+        .title {
+            text-align: center;
+            font-size: 13pt;
+            text-decoration: underline;
+            margin-bottom: 30px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .seccion {
+            margin-bottom: 25px;
+        }
+        .seccion-titulo {
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 11pt;
+            border-bottom: 1px solid #111;
+            padding-bottom: 3px;
+            margin-bottom: 12px;
+        }
+        .tabla-datos {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+        }
+        .tabla-datos td {
+            padding: 6px 0;
+            vertical-align: top;
+        }
+        .tabla-datos .label {
+            font-weight: bold;
+            color: #333333;
+            width: 30%;
+        }
+        .tabla-equipos {
+            width: 100%;
+            border: 1px solid #111111;
+            border-collapse: collapse;
+            margin-top: 10px;
+            margin-bottom: 20px;
+        }
+        .tabla-equipos th, .tabla-equipos td {
+            border: 1px solid #111111;
+            padding: 10px 8px;
+            text-align: left;
+            font-size: 10pt;
+        }
+        .tabla-equipos th {
+            background-color: #f5f5f5;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 9.5pt;
+        }
+        .footer-firmas {
+            margin-top: 70px;
+            width: 100%;
+            page-break-inside: avoid;
+        }
+        .contenedor-firmas {
+            display: table;
+            width: 100%;
+        }
+        .columna-firma {
+            display: table-cell;
+            width: 50%;
+            text-align: center;
+            vertical-align: bottom;
+        }
+        .linea-firma {
+            border-top: 1px solid #111111;
+            width: 75%;
+            margin: 0 auto 12px auto;
+        }
+        .metadatos {
+            text-align: right;
+            font-size: 8pt;
+            color: #666666;
+            margin-top: 50px;
+        }
+    </style>
+</head>
+<body>
+
+    <table class="header-table">
+        <tr>
+            <td style="width: 80%; vertical-align: middle; padding-left: 10%;">
+                <div class="header-text">
+                    POLICÍA NACIONAL DEL PERÚ<br>
+                    DIRECCIÓN DE OPERACIONES ESPECIALES (DIROESP)<br>
+                    BATALLÓN DELTA - OPERADORES ESPECIALES<br>
+                    <span style="font-size: 8.5pt; font-weight: normal; font-style: italic;">"Año de la Consolidación de la Seguridad Ciudadana"</span>
+                </div>
+            </td>
+            <td style="width: 20%; text-align: right; vertical-align: top;">
+                {% if qr_url %}
+                    <img src="{{ qr_url }}" alt="QR GRECCO" style="width: 85px; height: 85px; border: 1px solid #ccc; padding: 2px;">
+                    <div style="font-size: 6.5pt; color: #555; text-align: center; width: 90px; margin-top: 2px;">VERIFICACIÓN SAM</div>
+                {% endif %}
+            </td>
+        </tr>
+    </table>
+
+    <div class="title">
+        ACTA DE AFECTACIÓN Y CONTROL DE DOTACIÓN N° {{ id_acta|stringformat:"05d" }}-2026-GRECCO
+    </div>
+
+    <div class="seccion">
+        <p style="text-align: justify; margin: 0;">
+            En la sede de la Base DIROESP, siendo las horas del día {% now "d" %} de {% now "F" %} del año 2026, en la Oficina del Servicio de Armamento y Munición (SAM), se hace constar de manera detallada el equipamiento policial que el efectivo abajo firmante mantiene <strong>BAJO SU CARGO Y RESPONSABILIDAD OPERATIVA</strong>, conforme al siguiente inventario unificado:
+        </p>
+    </div>
+
+    <div class="seccion">
+        <div class="seccion-titulo">1. Datos del Personal Policial Afectado</div>
+        <table class="tabla-datos">
+            <tr>
+                <td class="label">Grado Policial:</td>
+                <td>{{ personal.grado|cut:"(SUB OFICIAL)"|cut:"(OFICIAL)" }} PNP</td>
+            </tr>
+            <tr>
+                <td class="label">Apellidos y Nombres:</td>
+                <td>{{ personal.apellidos }}, {{ personal.nombres }}</td>
+            </tr>
+            <tr>
+                <td class="label">CIP / DNI:</td>
+                <td>CIP N° {{ personal.cip }} / DNI N° {{ personal.dni }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="seccion">
+        <div class="seccion-titulo">2. Autorizado / Entregado Por</div>
+        <table class="tabla-datos">
+            <tr>
+                <td class="label">Efectivo SAM DIROESP:</td>
+                <td>
+                    {% if autorizado_por.last_name %}
+                        {{ autorizado_por.first_name }} {{ autorizado_por.last_name }}
+                    {% else %}
+                        {{ autorizado_por.username|upper }}
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td class="label">Identificación:</td>
+                <td>SAM - DIROESP (ADMINISTRADOR)</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="seccion">
+        <div class="seccion-titulo">3. Inventario Compilado de Material Afecto (Fusil, Casco, Accesorios)</div>
+        <table class="tabla-equipos">
+            <thead>
+                <tr>
+                    <th style="width: 25%;">Clase de Equipo</th>
+                    <th style="width: 35%;">Modelo / Descripción</th>
+                    <th style="width: 25%;">N° Serie / Código Lote</th>
+                    <th style="width: 15%; text-align: center;">Fecha Asig.</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in afectaciones %}
+                <tr>
+                    <td>{{ item.equipamiento.tipo.nombre|upper }}</td>
+                    <td>{{ item.equipamiento.modelo }}</td>
+                    <td style="font-weight: bold; letter-spacing: 0.3px;">
+                        {{ item.equipamiento.numero_serie|default:item.equipamiento.lote_codigo|default:"S/N" }}
+                    </td>
+                    <td style="text-align: center;">{{ item.fecha_afectacion|date:"d/m/Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" style="text-align: center; color: #d32f2f; font-weight: bold;">
+                        ⚠️ ADVERTENCIA: No se registran equipos activos para este efectivo.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="seccion">
+        <div class="seccion-titulo">4. Observaciones Generales</div>
+        <p style="border: 1px solid #111111; padding: 12px; min-height: 35px; margin-top: 5px; background-color: #fafafa; font-size: 10pt;">
+            {{ observaciones_generales|default:"EL MATERIAL SE ENCUENTRA OPERATIVO Y EN BUEN ESTADO DE CONSERVACIÓN." }}
+        </p>
+    </div>
+
+    <div class="seccion">
+        <p style="text-align: justify; font-size: 8.5pt; font-style: italic; color: #444444; margin: 0;">
+            IMPORTANTE: El efectivo policial asume el compromiso de custodiar, mantener y dar el uso estrictamente reglamentario al material asignado, quedando prohibida su transferencia o préstamo a terceros bajo sanción disciplinaria según la Ley N° 30714.
+        </p>
+    </div>
+
+    <!-- Firmas Homologadas (ALINEACIÓN VERTICAL PERFECTA) -->
+    <div class="footer-firmas">
+        <div class="contenedor-firmas" style="display: table; width: 100%; table-layout: fixed;">
+            
+            <!-- LADO IZQUIERDO: RECIBÍ CONFORME -->
+            <div class="columna-firma" style="display: table-cell; width: 50%; text-align: center; vertical-align: bottom; padding-bottom: 0;">
+                <div class="linea-firma" style="border-top: 1px solid #111111; width: 80%; margin: 0 auto 12px auto;"></div>
+                <span style="font-weight: bold; font-size: 10pt; display: block; margin-bottom: 2px;">RECIBÍ CONFORME</span>
+                <span style="font-size: 9.5pt; color: #222; display: block; min-height: 15px;">{{ personal.grado|cut:"(SUB OFICIAL)"|cut:"(OFICIAL)" }} PNP {{ personal.apellidos }}, {{ personal.nombres }}</span>
+                <span style="font-size: 9pt; color: #555; display: block;">CIP: {{ personal.cip }}</span>
+                <span style="font-size: 9pt; color: #555; display: block; visibility: hidden;">ESPACIO ALINEACIÓN</span> <!-- Fila invisible para cuadrar alturas -->
+            </div>
+            
+            <!-- LADO DERECHO: ENTREGUÉ CONFORME -->
+            <div class="columna-firma" style="display: table-cell; width: 50%; text-align: center; vertical-align: bottom; padding-bottom: 0;">
+                <div class="linea-firma" style="border-top: 1px solid #111111; width: 80%; margin: 0 auto 12px auto;"></div>
+                <span style="font-weight: bold; font-size: 10pt; display: block; margin-bottom: 2px;">ENTREGUÉ CONFORME</span>
+                <span style="font-size: 9.5pt; color: #222; display: block; min-height: 15px;">
+                    {% if autorizado_por.last_name and autorizado_por.username != 'admin' %}
+                        {{ autorizado_por.first_name }} {{ autorizado_por.last_name }}
+                    {% else %}
+                        ST3 PNP GUTIERREZ TRUJILLO, MAXIMO
+                    {% endif %}
+                </span>
+                <span style="font-size: 9pt; color: #555; display: block;">CIP: 31444673</span>
+                <span style="font-size: 9pt; color: #555; display: block;">SAM - DIROESP SECCION OPERADORES ESPECIALES</span>
+            </div>
+
+        </div>
+    </div>
+
+</body>
+</html>
