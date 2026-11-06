@@ -75,9 +75,17 @@ Exporta toda la información a JSON (lo que luego se carga en PostgreSQL):
 - **No** incluye la contraseña en texto plano de nadie: son hashes.
 - Guarda `respaldo_sigarm.json` fuera del repositorio (contiene datos reales).
 
+> ✅ **Ya generado:** el archivo `respaldo_sigarm.json` (~2.6 MB) existe en la
+> raíz del proyecto y está excluido de Git. Es el que se subirá al servidor.
+
 ---
 
 ## 2. Limpiar el repositorio y subirlo a GitHub
+
+> ✅ **Ya hecho:** se dejaron de versionar `db.sqlite3`, `__pycache__`, `data/`
+> (Excel con datos personales) y los respaldos; el commit con roles y despliegue
+> ya está en `origin/main` del repositorio privado. Los pasos siguientes se
+> conservan como referencia.
 
 El repositorio ya existe (`origin` → `https://github.com/rnhpw2z2jc-crypto/greccoclaude.git`),
 pero hoy **está versionando `db.sqlite3`, `__pycache__` y otros archivos que no
