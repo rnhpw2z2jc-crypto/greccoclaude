@@ -203,26 +203,35 @@ Inicia sesión con el usuario administrador (`31444673` y su clave actual).
 
 ### 4.4 Cargar los datos reales
 
-En Render: **Shell** del servicio (o desde tu PC apuntando `DATABASE_URL` a
-la nube). Sube `respaldo_sigarm.json` al servidor (o usa el Shell para
-copiarlo) y ejecuta:
+El archivo `respaldo_sigarm.json` **no va dentro de la imagen** (contiene datos
+personales). Se carga una sola vez desde tu PC, apuntando a la base en la nube.
 
-```bash
-python manage.py loaddata respaldo_sigarm.json
+En PowerShell, en la raíz del proyecto:
+
+```powershell
+$env:DJANGO_SETTINGS_MODULE = "config.settings.production"
+$env:DJANGO_SECRET_KEY = "temporal-solo-para-estos-comandos"
+$env:DJANGO_ALLOWED_HOSTS = "localhost"
+$env:DATABASE_URL = "postgres://...cadena-de-supabase-o-neon..."
+
+# 1) Crear el esquema en PostgreSQL
+.\venv\Scripts\python.exe manage.py migrate --noinput
+
+# 2) Importar los datos reales
+.\venv\Scripts\python.exe manage.py loaddata respaldo_sigarm.json
+
+# 3) Reajustar las secuencias de IDs
+.\venv\Scripts\python.exe manage.py shell -c "from django.core.management import call_command; from django.db import connection; s=call_command('sqlsequencereset','personal','armamento','afectaciones','operaciones','alertas','auditoria','autenticacion'); connection.cursor().execute(s)"
+
+# 4) Verificar
+.\venv\Scripts\python.exe manage.py shell -c "from apps.personal.models import Personal; from apps.armamento.models import Equipamiento; print(Personal.objects.count(), Equipamiento.objects.count())"
+
+# 5) Limpiar las variables de esta sesion
+Remove-Item Env:DJANGO_SETTINGS_MODULE,Env:DJANGO_SECRET_KEY,Env:DJANGO_ALLOWED_HOSTS,Env:DATABASE_URL
 ```
 
-Luego corrige las secuencias de PostgreSQL (para que los nuevos registros no
-choquen con los IDs importados):
-
-```bash
-python manage.py shell -c "from django.core.management import call_command; from django.db import connection; sql=call_command('sqlsequencereset','personal','armamento','afectaciones','operaciones','alertas','auditoria','autenticacion'); connection.cursor().execute(sql)"
-```
-
-Verifica que aparezcan los datos:
-
-```bash
-python manage.py shell -c "from apps.personal.models import Personal; from apps.armamento.models import Equipamiento; print(Personal.objects.count(), Equipamiento.objects.count())"
-```
+> Alternativa: si tu plan de Render incluye **Shell**, sube el archivo y ejecuta
+> los mismos comandos `manage.py` allí.
 
 ---
 

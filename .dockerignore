@@ -7,6 +7,7 @@ venv/
 __pycache__/
 *.pyc
 db.sqlite3
+respaldo_*.json
 staticfiles/
 static/
 data/
