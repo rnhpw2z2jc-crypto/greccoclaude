@@ -8,6 +8,9 @@ __pycache__/
 *.pyc
 db.sqlite3
 staticfiles/
+static/
+data/
+logs/
 frontend/node_modules/
 frontend/dist/
 *.log

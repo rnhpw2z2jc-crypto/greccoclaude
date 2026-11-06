@@ -4,6 +4,12 @@ Esta guía lleva el sistema desde tu PC (Windows + SQLite) hasta un servidor
 público con HTTPS, PostgreSQL y respaldo de datos. Incluye la creación de
 usuarios **armeros/encargados** con su nivel de acceso.
 
+> **Estado actual (5/11/2026):** el código con roles ADMIN/ARMERO ya está
+> subido al repositorio privado de GitHub (`main`). Las cuentas de Balboa y
+> Leiva ya existen como ARMERO. Lo que falta es crear la base PostgreSQL y
+> desplegar el backend (secciones 3 y 4), que requieren tus cuentas de
+> Supabase/Neon y Render/Railway.
+
 ---
 
 ## 0. Decisión de arquitectura (leer primero)
