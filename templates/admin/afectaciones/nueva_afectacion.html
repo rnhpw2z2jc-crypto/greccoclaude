@@ -1,0 +1,539 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}Nueva Afectación | SIGARM{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* ═══════════════════════════════════════════════════════
+     SIGARM — VENTANA DE AFECTACIONES (multi-equipo)
+     Tema claro, tradicional y 100% funcional.
+     ═══════════════════════════════════════════════════════ */
+  #content { padding: 24px 30px; }
+  .nav-ventana { font-size: 12.5px; margin-bottom: 6px; }
+  .nav-ventana a { color: #2563eb; text-decoration: none; }
+  .nav-ventana a:hover { text-decoration: underline; }
+  .titulo-ventana {
+    font-size: 18px;
+    font-weight: 800;
+    color: #111827;
+    margin: 0 0 4px;
+  }
+  .subtitulo-ventana { font-size: 12.5px; color: #6b7280; margin: 0 0 18px; }
+
+  .caja-ventana {
+    background: #ffffff;
+    border: 1px solid #e4e7eb;
+    border-top: 4px solid #0b3d2e;
+    border-radius: 10px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+    max-width: 980px;
+  }
+
+  .af-errores {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    color: #b91c1c;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .af-errores ul { margin: 0; padding-left: 18px; }
+
+  .campo-bloque { margin-bottom: 16px; }
+  .campo-bloque label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #4b5563;
+    margin-bottom: 6px;
+  }
+  .campo-bloque select,
+  .campo-bloque textarea {
+    width: 100%;
+    max-width: 560px;
+    padding: 10px 12px;
+    border: 1px solid #d1d6dc;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111827;
+    font-size: 14px;
+    box-sizing: border-box;
+    outline: none;
+  }
+  .campo-bloque select:focus,
+  .campo-bloque textarea:focus {
+    border-color: #145c45;
+    box-shadow: 0 0 0 3px rgba(20, 92, 69, 0.14);
+  }
+  .campo-bloque textarea { min-height: 70px; }
+
+  /* ── AUTOCOMPLETADO ── */
+  .campo-autocomplete { position: relative; }
+  .campo-autocomplete input {
+    width: 100%; max-width: 560px; padding: 10px 12px; border: 1px solid #d1d6dc;
+    border-radius: 8px; background: #fff; color: #111827; font-size: 14px;
+    box-sizing: border-box; outline: none;
+  }
+  .campo-autocomplete input:focus { border-color: #145c45; box-shadow: 0 0 0 3px rgba(20,92,69,0.14); }
+  /* Respaldo: select nativo visible solo si el JS NO carga (detección por clase .js) */
+  .campo-autocomplete .ac-respaldo {
+    width: 100%; max-width: 560px; padding: 10px 12px; border: 1px solid #d1d6dc;
+    border-radius: 8px; background: #fff; color: #111827; font-size: 14px;
+    box-sizing: border-box;
+  }
+  .js .campo-autocomplete .ac-respaldo { display: none; }
+  html:not(.js) .campo-autocomplete input[type="text"] { display: none; }
+  html:not(.js) .campo-autocomplete .ac-respaldo { display: block; }
+  .campo-autocomplete .ac-list {
+    position: absolute; top: 100%; left: 0; right: 0; max-width: 560px;
+    max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid #e4e7eb;
+    border-radius: 0 0 8px 8px; box-shadow: 0 8px 24px rgba(16,24,40,0.12);
+    z-index: 50; display: none;
+  }
+  .campo-autocomplete .ac-list.is-open { display: block; }
+  .campo-autocomplete .ac-item {
+    display: block; padding: 8px 12px; text-decoration: none;
+    border-bottom: 1px solid #f3f4f6; font-size: 13px; color: #111827;
+  }
+  .campo-autocomplete .ac-item:hover { background: #f0f7f3; }
+  .campo-autocomplete .ac-item .ac-grado { font-weight: 800; color: #0b3d2e; }
+  .campo-autocomplete .ac-item .ac-cip { font-family: monospace; color: #6b7280; font-size: 12px; }
+  .campo-autocomplete .ac-item .ac-dni { font-size: 11px; color: #9ca3af; }
+  .campo-autocomplete .ac-empty { padding: 12px; text-align: center; color: #9ca3af; font-size: 13px; }
+
+  /* ── LISTA DE ÍTEMS ── */
+  .items-titulo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 20px 0 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eef0f3;
+  }
+  .items-titulo h3 { margin: 0; font-size: 14px; font-weight: 700; color: #111827; }
+  .items-titulo .items-contador { font-size: 12px; color: #6b7280; font-weight: 600; }
+
+  .af-fila {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 110px 44px;
+    gap: 12px;
+    align-items: end;
+    padding: 14px;
+    border: 1px solid #eef0f3;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    background: #fafbfc;
+    position: relative;
+  }
+  .af-fila .af-campo label {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #6b7280;
+    margin-bottom: 5px;
+  }
+  .af-fila select,
+  .af-fila input[type="number"] {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid #d1d6dc;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #111827;
+    box-sizing: border-box;
+    outline: none;
+  }
+  .af-fila .af-equipo-buscar {
+    width: 100%; padding: 9px 10px; border: 1px solid #d1d6dc;
+    border-radius: 6px; background: #fff; font-size: 13px;
+    color: #111827; box-sizing: border-box; outline: none;
+  }
+  .af-fila .af-equipo-buscar:focus {
+    border-color: #145c45; box-shadow: 0 0 0 3px rgba(20,92,69,0.12);
+  }
+  .af-fila .af-equipo-list {
+    position: absolute; top: 100%; left: 0; right: 44px;
+    max-height: 220px; overflow-y: auto; background: #fff;
+    border: 1px solid #e4e7eb; border-radius: 0 0 8px 8px;
+    box-shadow: 0 6px 18px rgba(16,24,40,0.12); z-index: 60;
+    display: none; margin-top: -1px;
+  }
+  .af-fila .af-equipo-list.is-open { display: block; }
+  .af-fila .af-equipo-item {
+    display: block; padding: 7px 10px; text-decoration: none;
+    border-bottom: 1px solid #f3f4f6; font-size: 12px; color: #111827;
+    cursor: pointer;
+  }
+  .af-fila .af-equipo-item:hover { background: #f0f7f3; }
+  .af-fila .af-equipo-item .eq-modelo { font-weight: 700; }
+  .af-fila .af-equipo-item .eq-serie { font-family: monospace; color: #6b7280; font-size: 11px; }
+  .af-fila .af-campo-equipo { position: relative; }
+  .af-fila select:focus,
+  .af-fila input[type="number"]:focus {
+    border-color: #145c45;
+    box-shadow: 0 0 0 3px rgba(20, 92, 69, 0.12);
+  }
+  .af-fila select:disabled,
+  .af-fila input:disabled { opacity: 0.5; }
+  .af-campo-cantidad { display: none; }
+  .af-fila.is-lote .af-campo-cantidad { display: block; }
+
+  .af-quitar {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .af-quitar:hover { background: #fee2e2; }
+  .af-quitar:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .af-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background: #eef2ff;
+    color: #4f46e5;
+  }
+  .af-badge.is-placa { background: #fffbeb; color: #b45309; }
+
+  .btn-agregar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border: 1px dashed #0b3d2e;
+    background: #f0f7f3;
+    color: #0b3d2e;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-agregar:hover { background: #e2efe8; }
+
+  .aviso-placas {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    color: #92400e;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .aviso-placas strong { color: #78350f; }
+
+  /* ── PIE ── */
+  .pie-ventana {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid #eef0f3;
+  }
+  .btn-guardar {
+    padding: 12px 26px;
+    border: none;
+    border-radius: 8px;
+    background: #0b3d2e;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-guardar:hover { background: #145c45; }
+  .btn-cancelar {
+    padding: 12px 20px;
+    border: 1px solid #d1d6dc;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #4b5563;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .btn-cancelar:hover { background: #f9fafb; }
+
+  @media (max-width: 768px) {
+    .af-fila { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="nav-ventana">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  › <a href="{% url 'admin:app_list' app_label='afectaciones' %}">Afectaciones</a>
+  › <a href="{% url 'admin:afectaciones_afectacion_changelist' %}">Afectaciones</a>
+  › Nueva Afectación
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+
+  <h1 class="titulo-ventana">Nueva Afectación de Equipamiento</h1>
+  <p class="subtitulo-ventana">
+    Asigne uno o más equipos al efectivo. Seleccione primero el <strong>Tipo de Equipo</strong> y
+    luego el <strong>N° de Serie / Lote</strong>. Use <strong>"+ Agregar otro equipo"</strong> para
+    registrar más ítems en una sola operación.
+    <span style="opacity:0.3;font-size:10px;margin-left:8px;">v20260914</span>
+  </p>
+
+  <div class="caja-ventana">
+    {% if errores %}
+    <div class="af-errores">
+      <ul>
+        {% for e in errores %}<li>{{ e }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'admin:afectaciones_afectacion_add' %}" id="form-nueva-afectacion">
+      {% csrf_token %}
+
+      <div class="campo-bloque">
+        <label for="personal-buscar">Efectivo que recibe el equipamiento (*)</label>
+        <div class="campo-autocomplete" id="ac-personal">
+          <input type="text" id="personal-buscar" placeholder="Escriba nombre, apellido o CIP…" autocomplete="off">
+          <select name="personal_id" id="personal_id" class="ac-respaldo">
+            <option value="">--- Seleccione el efectivo ---</option>
+            {% for p in personal_apto %}
+            <option value="{{ p.id }}" {% if valores.personal_id|stringformat:"s" == p.id|stringformat:"s" %}selected{% endif %}>
+              {{ p.grado|default:"" }} {{ p.apellidos|default:"" }}, {{ p.nombres|default:"" }} — CIP {{ p.cip|default:"" }}{% if p.dni %} / DNI {{ p.dni }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="ac-list" id="ac-personal-list"></div>
+        </div>
+        <div id="personal-seleccionado" style="margin-top:6px;font-size:13px;color:#059669;font-weight:700;"></div>
+      </div>
+
+      <div class="campo-bloque">
+        <label for="autorizado-buscar">Autorizado / Entregado por (SAM DIROPESP)</label>
+        <div class="campo-autocomplete" id="ac-autorizado">
+          <input type="text" id="autorizado-buscar" placeholder="Escriba nombre, apellido, CIP o DNI…" autocomplete="off">
+          <select name="autorizado_por_id" id="autorizado_por_id" class="ac-respaldo">
+            <option value="">--- Opcional: seleccione autorizado ---</option>
+            {% for p in autorizadores %}
+            <option value="{{ p.id }}" {% if valores.autorizado_por_id|stringformat:"s" == p.id|stringformat:"s" %}selected{% endif %}>
+              {{ p.grado|default:"" }} {{ p.apellidos|default:"" }}, {{ p.nombres|default:"" }} — CIP {{ p.cip|default:"" }}{% if p.dni %} / DNI {{ p.dni }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="ac-list" id="ac-autorizado-list"></div>
+        </div>
+        <div id="autorizado-seleccionado" style="margin-top:6px;font-size:13px;color:#2563eb;font-weight:700;"></div>
+      </div>
+
+      <div class="campo-bloque">
+        <label for="observaciones">Observaciones</label>
+        <textarea name="observaciones" id="observaciones" placeholder="Condición del material, detalle de la asignación, etc.">{{ valores.observaciones }}</textarea>
+      </div>
+
+      <div class="items-titulo">
+        <h3>Equipos a afectar</h3>
+        <span class="items-contador" id="items-contador"></span>
+      </div>
+
+      <div id="items-contenedor">
+        {% for fila in valores.filas %}
+        <div class="af-fila{% if fila.cantidad and fila.cantidad != 1 %} is-lote{% endif %}" data-fila data-tipo="{{ fila.tipo }}">
+          <div class="af-campo">
+            <label>Tipo de Equipo</label>
+            <select name="tipo" class="af-tipo">
+              <option value="">--- Seleccione el tipo ---</option>
+              {% for t in tipos %}
+              <option value="{{ t.id }}" data-requiere-serie="{{ t.requiere_numero_serie|yesno:'1,0' }}" {% if fila.tipo|stringformat:"s" == t.id|stringformat:"s" %}selected{% endif %}>{{ t.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="af-campo af-campo-equipo">
+            <label>N° de Serie / Lote</label>
+            <input type="text" class="af-equipo-buscar" placeholder="Escriba modelo, marca o N/S…" autocomplete="off">
+            <input type="hidden" name="equipo" class="af-equipo-hidden" value="{{ fila.equipo }}">
+            <div class="af-equipo-list"></div>
+          </div>
+          <div class="af-campo af-campo-cantidad">
+            <label>Cantidad</label>
+            <input type="number" name="cantidad" class="af-cantidad" min="1" value="{{ fila.cantidad|default:1 }}">
+          </div>
+          <div class="af-campo">
+            <button type="button" class="af-quitar" title="Quitar este equipo">✕</button>
+          </div>
+          <span class="af-badge" data-badge></span>
+        </div>
+        {% empty %}
+        <div class="af-fila" data-fila>
+          <div class="af-campo">
+            <label>Tipo de Equipo</label>
+            <select name="tipo" class="af-tipo">
+              <option value="">--- Seleccione el tipo ---</option>
+              {% for t in tipos %}
+              <option value="{{ t.id }}" data-requiere-serie="{{ t.requiere_numero_serie|yesno:'1,0' }}">{{ t.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="af-campo af-campo-equipo">
+            <label>N° de Serie / Lote</label>
+            <input type="text" class="af-equipo-buscar" placeholder="Escriba modelo, marca o N/S…" autocomplete="off">
+            <input type="hidden" name="equipo" class="af-equipo-hidden">
+            <div class="af-equipo-list"></div>
+          </div>
+          <div class="af-campo af-campo-cantidad">
+            <label>Cantidad</label>
+            <input type="number" name="cantidad" class="af-cantidad" min="1" value="1">
+          </div>
+          <div class="af-campo">
+            <button type="button" class="af-quitar" title="Quitar este equipo">✕</button>
+          </div>
+          <span class="af-badge" data-badge></span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <button type="button" class="btn-agregar" id="btn-agregar">＋ Agregar otro equipo</button>
+
+      <div class="aviso-placas" id="aviso-placas">
+        <strong>Placas Balísticas:</strong> se asignan por pares (delantera y posterior),
+        cada una con su <strong>número de serie independiente</strong>. Al elegir “Placa Balística”,
+        el sistema agrega automáticamente la segunda fila para registrar ambas series.
+      </div>
+
+      <div class="pie-ventana">
+        <button type="submit" class="btn-guardar">Guardar Afectaciones</button>
+        <a href="{% url 'admin:afectaciones_afectacion_changelist' %}" class="btn-cancelar">Cancelar</a>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extrahead %}{{ block.super }}
+<script>document.documentElement.classList.add("js");</script>
+<script src="{% static 'afectaciones/js/nueva_afectacion.js' %}?v=20260914b"></script>
+{% endblock %}
+
+{% block extrabody %}{{ block.super }}
+{{ personal_apto_norm|json_script:"datos-personal" }}
+{{ autorizadores_norm|json_script:"datos-autorizadores" }}
+<script>
+(function () {
+  var personal = JSON.parse(document.getElementById("datos-personal").textContent);
+  var autorizadores = JSON.parse(document.getElementById("datos-autorizadores").textContent);
+  function escapar(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+    });
+  }
+  function configurar(opciones, inputId, listId, hiddenId, seleccionadoId, etiquetaCero) {
+    var input = document.getElementById(inputId);
+    var lista = document.getElementById(listId);
+    var hidden = document.getElementById(hiddenId);
+    var sel = document.getElementById(seleccionadoId);
+    if (!input || !lista || !hidden) return;
+
+    function buscar(q) {
+      q = q.trim().toLowerCase();
+      if (!q) return opciones.slice(0, 12);
+      return opciones.filter(function (o) {
+        var campos = [(o.grado||""), (o.nombre||""), (o.cip||""), (o.dni||""), (o.texto||"")].join(" ");
+        return campos.toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 12);
+    }
+    function pintar(filtradas) {
+      lista.innerHTML = "";
+      if (!filtradas.length) {
+        var e = document.createElement("div");
+        e.className = "ac-empty";
+        e.textContent = "Sin coincidencias";
+        lista.appendChild(e);
+        lista.classList.add("is-open");
+        return;
+      }
+      filtradas.forEach(function (o) {
+        var a = document.createElement("a");
+        a.href = "javascript:void(0)";
+        a.className = "ac-item";
+        a.innerHTML = '<span class="ac-grado">' + escapar(o.grado) + '</span> ' + escapar(o.nombre) +
+          ' — <span class="ac-cip">CIP ' + escapar(o.cip) + '</span>' +
+          (o.dni ? ' <span class="ac-dni">DNI ' + escapar(o.dni) + '</span>' : '');
+        a.addEventListener("click", function () {
+          hidden.value = o.id;
+          input.value = escapar(o.grado) + " " + escapar(o.nombre) + " — CIP " + escapar(o.cip) + " — DNI " + escapar(o.dni);
+          if (sel) sel.textContent = "✔ " + escapar(o.grado) + " " + escapar(o.nombre) + " — CIP " + escapar(o.cip) + " / DNI " + escapar(o.dni);
+          lista.innerHTML = "";
+          lista.classList.remove("is-open");
+        });
+        lista.appendChild(a);
+      });
+      lista.classList.add("is-open");
+    }
+    input.addEventListener("input", function () {
+      var q = input.value;
+      if (!q.trim()) { lista.innerHTML = ""; lista.classList.remove("is-open"); return; }
+      pintar(buscar(q));
+    });
+    input.addEventListener("focus", function () {
+      pintar(buscar(input.value));
+    });
+    input.addEventListener("click", function () {
+      pintar(buscar(input.value));
+    });
+    document.addEventListener("click", function (e) {
+      if (!lista.contains(e.target) && e.target !== input && e.target !== sel) lista.classList.remove("is-open");
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") lista.classList.remove("is-open");
+    });
+
+    // Preselección tras error de validación
+    var inicial = hidden ? hidden.value : "";
+    if (inicial) {
+      var o = opciones.filter(function (x) { return String(x.id) === String(inicial); })[0];
+      if (o) {
+        input.value = escapar(o.grado) + " " + escapar(o.nombre) + " — CIP " + escapar(o.cip) + " — DNI " + escapar(o.dni);
+        if (sel) sel.textContent = "✔ " + escapar(o.grado) + " " + escapar(o.nombre) + " — CIP " + escapar(o.cip) + " / DNI " + escapar(o.dni);
+      }
+    }
+  }
+
+  configurar(personal, "personal-buscar", "ac-personal-list", "personal_id", "personal-seleccionado");
+  configurar(autorizadores, "autorizado-buscar", "ac-autorizado-list", "autorizado_por_id", "autorizado-seleccionado");
+
+  // Validación simple: ambos hidden son obligatorios
+  var form = document.getElementById("form-nueva-afectacion");
+  if (form) {
+    form.addEventListener("submit", function (event) {
+      var pid = document.getElementById("personal_id");
+      if (!pid || !pid.value) {
+        alert("Seleccione al efectivo que recibe el equipamiento.");
+        event.preventDefault();
+      }
+    });
+  }
+})();
+</script>
+{% endblock extrabody %}

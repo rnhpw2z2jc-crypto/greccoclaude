@@ -28,16 +28,16 @@ class IntentoAutenticacion(models.Model):
 
     class Resultado(models.TextChoices):
         EXITOSO = "EXITOSO", "Exitoso"
-        FALLIDO_HUELLA = "FALLIDO_HUELLA", "Huella no coincide"
+        FALLIDO_PASSWORD = "FALLIDO_PASSWORD", "Contraseña incorrecta"
         FALLIDO_NO_APTO = "FALLIDO_NO_APTO", "Personal no apto para el servicio"
         FALLIDO_BLOQUEADO = "FALLIDO_BLOQUEADO", "Cuenta bloqueada temporalmente"
         FALLIDO_CIP_INEXISTENTE = (
             "FALLIDO_CIP_INEXISTENTE",
             "CIP no registrado en el sistema",
         )
-        FALLIDO_SIN_HUELLA_ENROLADA = (
-            "FALLIDO_SIN_HUELLA_ENROLADA",
-            "El efectivo no tiene huella biométrica enrolada",
+        FALLIDO_SIN_PASSWORD = (
+            "FALLIDO_SIN_PASSWORD",
+            "El efectivo no tiene contraseña configurada",
         )
 
     personal = models.ForeignKey(
@@ -135,3 +135,48 @@ class SesionActiva(models.Model):
     def __str__(self) -> str:
         estado = "ACTIVA" if self.activa else "CERRADA"
         return f"Sesión {estado} de {self.personal.cip} (exp: {self.fecha_expiracion:%Y-%m-%d %H:%M})"
+
+
+class PerfilUsuario(models.Model):
+    """
+    Perfil y nivel de acceso del usuario técnico que ingresa a SIGARM.
+
+    El sistema de login de la SPA usa `django.contrib.auth.User`; este perfil
+    le agrega el rol operativo. Los armeros/encargados pueden efectuar y
+    recibir armamento y equipo balístico (crear/actualizar afectaciones,
+    procesar devoluciones e internamientos); el perfil de consulta solo puede
+    leer.
+    """
+
+    class Rol(models.TextChoices):
+        ADMIN = "ADMIN", "Administrador"
+        ARMERO = "ARMERO", "Armero / Encargado"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="perfil",
+        help_text="Usuario técnico de Django al que pertenece este perfil.",
+    )
+    rol: str = models.CharField(
+        max_length=12,
+        choices=Rol.choices,
+        default=Rol.ARMERO,
+        help_text="Nivel de acceso del usuario dentro de SIGARM.",
+    )
+    telefono: str = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        help_text="Teléfono/Celular de contacto del usuario.",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Perfil de Usuario"
+        verbose_name_plural = "Perfiles de Usuario"
+        ordering = ["user__username"]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} · {self.get_rol_display()}"

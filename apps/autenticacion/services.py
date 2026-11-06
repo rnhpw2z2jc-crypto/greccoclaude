@@ -16,6 +16,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.contrib.auth.hashers import check_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -36,10 +37,10 @@ HORAS_DURACION_SESION: int = 8  # Duración de un turno operativo estándar
 
 @dataclass(frozen=True)
 class IntentoAutenticacionDTO:
-    """Datos de entrada de un intento de autenticación biométrica."""
+    """Datos de entrada de un intento de autenticación por CIP + contraseña."""
 
     cip: str
-    huella_capturada: str
+    password: str
     ip_origen: str | None = None
     dispositivo: str | None = None
 
@@ -97,8 +98,8 @@ class BiometriaService:
 
 class AutenticacionService:
     """
-    Servicio principal de autenticación biométrica y gestión de sesiones
-    operativas del sistema SIGARM.
+    Servicio principal de autenticación por CIP + contraseña y gestión de
+    sesiones operativas del sistema SIGARM.
     """
 
     # ------------------------------------------------------------------
@@ -108,18 +109,18 @@ class AutenticacionService:
     @transaction.atomic
     def autenticar(data: IntentoAutenticacionDTO) -> SesionActiva:
         """
-        Ejecuta el flujo completo de autenticación biométrica 1:1:
+        Ejecuta el flujo completo de autenticación 1:1:
 
         1. Ubica al efectivo por CIP.
         2. Verifica que no se encuentre bajo bloqueo de seguridad.
-        3. Verifica que tenga huella enrolada.
-        4. Contrasta la huella capturada contra la almacenada.
+        3. Verifica que tenga contraseña configurada.
+        4. Contrasta la contraseña ingresada contra la almacenada (hasheada).
         5. Verifica que el efectivo esté APTO para el servicio (estado ACTIVO).
         6. Registra el intento (éxito o fallo) y actualiza el contador de seguridad.
         7. Si todo es correcto, emite una `SesionActiva` con token y expiración.
 
         Args:
-            data: DTO con CIP, huella capturada, y metadatos opcionales.
+            data: DTO con CIP, contraseña, y metadatos opcionales.
 
         Returns:
             La `SesionActiva` recién creada.
@@ -153,27 +154,27 @@ class AutenticacionService:
                 f"{control.bloqueado_hasta:%Y-%m-%d %H:%M:%S}."
             )
 
-        if not personal.huella_digital_id:
+        if not personal.password:
             AutenticacionService._registrar_intento(
                 personal=personal,
                 data=data,
-                resultado=IntentoAutenticacion.Resultado.FALLIDO_SIN_HUELLA_ENROLADA,
+                resultado=IntentoAutenticacion.Resultado.FALLIDO_SIN_PASSWORD,
             )
             raise AutenticacionBiometricaError(
-                "El efectivo no tiene huella digital enrolada. Contacte al SAM DIROPESP."
+                "El efectivo no tiene contraseña configurada. Contacte al SAM DIROPESP."
             )
 
-        if not AutenticacionService._huella_coincide(
-            personal.huella_digital_id, data.huella_capturada
+        if not AutenticacionService._password_coincide(
+            personal.password, data.password
         ):
             AutenticacionService._registrar_fallo_y_evaluar_bloqueo(control)
             AutenticacionService._registrar_intento(
                 personal=personal,
                 data=data,
-                resultado=IntentoAutenticacion.Resultado.FALLIDO_HUELLA,
+                resultado=IntentoAutenticacion.Resultado.FALLIDO_PASSWORD,
             )
             raise AutenticacionBiometricaError(
-                "La huella digital capturada no coincide con el registro biométrico."
+                "La contraseña ingresada es incorrecta."
             )
 
         if not PersonalService.validar_apto_para_servicio(personal):
@@ -269,18 +270,15 @@ class AutenticacionService:
     # Helpers internos de seguridad
     # ------------------------------------------------------------------
     @staticmethod
-    def _huella_coincide(huella_almacenada: str, huella_capturada: str) -> bool:
+    def _password_coincide(password_almacenada: str, password_ingresada: str) -> bool:
         """
-        Compara la huella capturada contra la almacenada.
-
-        Nota: en un entorno real, `huella_capturada` debe llegar ya
-        procesada/hasheada por el middleware del lector biométrico
-        (ej. SDK del sensor), nunca en crudo. Se usa `secrets.compare_digest`
-        para mitigar ataques de temporización.
+        Verifica la contraseña ingresada contra el hash almacenado con el
+        hasher de Django (`check_password`). El hash PBKDF2 compara de forma
+        segura contra ataques de temporización.
         """
-        if not huella_capturada:
+        if not password_ingresada:
             return False
-        return secrets.compare_digest(huella_almacenada, huella_capturada.strip())
+        return check_password(password_ingresada, password_almacenada)
 
     @staticmethod
     def _esta_bloqueado(control: ControlAccesoSeguridad) -> bool:

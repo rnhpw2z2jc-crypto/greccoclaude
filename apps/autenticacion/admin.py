@@ -19,6 +19,7 @@ from django.http import HttpRequest
 from apps.autenticacion.models import (
     ControlAccesoSeguridad,
     IntentoAutenticacion,
+    PerfilUsuario,
     SesionActiva,
 )
 
@@ -60,3 +61,14 @@ class SesionActivaAdmin(SoloLecturaAdminMixin, admin.ModelAdmin):
     list_filter = ("activa",)
     search_fields = ("personal__cip", "token")
     ordering = ("-fecha_creacion",)
+
+
+@admin.register(PerfilUsuario)
+class PerfilUsuarioAdmin(admin.ModelAdmin):
+    """Perfil y nivel de acceso del usuario técnico (editable desde el admin)."""
+
+    list_display = ("user", "rol", "telefono", "actualizado_en")
+    list_filter = ("rol",)
+    search_fields = ("user__username", "user__first_name", "user__last_name")
+    ordering = ("user__username",)
+    autocomplete_fields = ("user",)

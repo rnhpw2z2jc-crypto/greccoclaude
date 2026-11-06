@@ -3,7 +3,7 @@ Modelos de dominio para la aplicación `afectaciones`.
 
 Una `Afectacion` representa el vínculo operativo entre un efectivo
 (`Personal`) y una unidad o lote de `Equipamiento`. Es el registro
-central de "quién tiene qué" dentro del Batallón GRECCO.
+central de "quién tiene qué" dentro de la Sección OPERADORES ESPECIALES.
 
 Reglas de negocio (aplicadas en `services.py`, NO aquí):
 - Ítems CON número de serie: 1 Afectacion ACTIVA = 1 Equipamiento bloqueado
@@ -57,6 +57,14 @@ class Afectacion(models.Model):
         on_delete=models.PROTECT,
         related_name="afectaciones_autorizadas",
         help_text="Responsable del SAM DIROPESP que autoriza la afectación.",
+        null=True,
+        blank=True,
+    )
+    encargado = models.ForeignKey(
+        Personal,
+        on_delete=models.PROTECT,
+        related_name="afectaciones_entregadas",
+        help_text="Efectivo del SAM DIROPESP encargado de entregar el equipamiento.",
         null=True,
         blank=True,
     )

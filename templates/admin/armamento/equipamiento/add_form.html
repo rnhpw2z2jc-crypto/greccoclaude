@@ -1,0 +1,413 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}Alta de Equipamiento | SIGARM{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* ═══════════════════════════════════════════════════════
+     SIGARM — ALTA RÁPIDA DE EQUIPAMIENTO (autocompletado)
+     ═══════════════════════════════════════════════════════ */
+  #content { padding: 24px 30px; }
+  .nav-ventana { font-size: 12.5px; margin-bottom: 6px; }
+  .nav-ventana a { color: #2563eb; text-decoration: none; }
+  .nav-ventana a:hover { text-decoration: underline; }
+  .titulo-ventana { font-size: 18px; font-weight: 800; color: #111827; margin: 0 0 4px; }
+  .subtitulo-ventana { font-size: 12.5px; color: #6b7280; margin: 0 0 18px; }
+  .caja-ventana {
+    background: #ffffff; border: 1px solid #e4e7eb; border-top: 4px solid #0b3d2e;
+    border-radius: 10px; padding: 22px 24px; box-shadow: 0 1px 2px rgba(16,24,40,0.06);
+    max-width: 860px;
+  }
+
+  .arma-errores {
+    background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 18px; color: #b91c1c; font-size: 13px; font-weight: 600;
+  }
+  .arma-errores ul { margin: 0; padding-left: 18px; }
+
+  /* ── Autocompletado ── */
+  .ac-arma { position: relative; }
+  .ac-arma input[type="text"] {
+    width: 100%; max-width: 560px; box-sizing: border-box;
+    padding: 10px 12px; border: 1px solid #d1d6dc; border-radius: 8px;
+    background: #fff; color: #111827; font-size: 14px; outline: none;
+  }
+  .ac-arma input[type="text"]:focus { border-color: #145c45; box-shadow: 0 0 0 3px rgba(20,92,69,0.14); }
+  .ac-arma .ac-arma-list {
+    position: absolute; top: 100%; left: 0; right: 0; max-width: 560px;
+    max-height: 240px; overflow-y: auto; background: #fff;
+    border: 1px solid #e4e7eb; border-radius: 0 0 8px 8px;
+    box-shadow: 0 8px 24px rgba(16,24,40,0.12); z-index: 60; display: none;
+  }
+  .ac-arma .ac-arma-list.is-open { display: block; }
+  .ac-arma .ac-arma-item {
+    display: block; padding: 8px 12px; border-bottom: 1px solid #f3f4f6;
+    font-size: 13px; color: #111827; cursor: pointer; text-decoration: none;
+  }
+  .ac-arma .ac-arma-item:hover { background: #f0f7f3; }
+  .ac-arma .ac-arma-item .tg-tipo { font-weight: 800; color: #0b3d2e; }
+  .ac-arma .ac-arma-item .tg-detalle { color: #6b7280; font-size: 12px; }
+  .ac-arma .ac-arma-empty { padding: 12px; text-align: center; color: #9ca3af; font-size: 13px; }
+
+  /* ── Campos ── */
+  .campo-bloque { margin-bottom: 16px; }
+  .campo-bloque label {
+    display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.5px; color: #4b5563; margin-bottom: 6px;
+  }
+  .campo-bloque input[type="text"],
+  .campo-bloque select,
+  .campo-bloque textarea {
+    width: 100%; max-width: 560px; padding: 10px 12px; border: 1px solid #d1d6dc;
+    border-radius: 8px; background: #ffffff; color: #111827; font-size: 14px;
+    box-sizing: border-box; outline: none;
+  }
+  .campo-bloque input:focus,
+  .campo-bloque select:focus,
+  .campo-bloque textarea:focus { border-color: #145c45; box-shadow: 0 0 0 3px rgba(20,92,69,0.14); }
+  .campo-bloque .ayuda { font-size: 11.5px; color: #6b7280; margin-top: 4px; }
+  .campo-bloque .tipo-oculto-grado { font-weight: 800; color: #0b3d2e; }
+
+  .fila-doble { display: flex; flex-wrap: wrap; gap: 16px; }
+  .fila-doble .campo-bloque { flex: 1; min-width: 240px; }
+
+  .panel-fila-extra {
+    background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px;
+    padding: 12px 16px; margin-bottom: 16px; font-size: 12.5px; color: #92400e;
+    line-height: 1.5; max-width: 560px;
+  }
+  .panel-fila-extra strong { color: #78350f; }
+
+  .pie-ventana { display: flex; gap: 12px; align-items: center; margin-top: 22px; padding-top: 16px; border-top: 1px solid #eef0f3; }
+  .btn-guardar {
+    padding: 12px 26px; border: none; border-radius: 8px; background: #0b3d2e;
+    color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .btn-guardar:hover { background: #145c45; }
+  .btn-cancelar {
+    padding: 12px 20px; border: 1px solid #d1d6dc; border-radius: 8px;
+    background: #ffffff; color: #4b5563; font-size: 13.5px; font-weight: 600; text-decoration: none;
+  }
+  .btn-cancelar:hover { background: #f9fafb; }
+
+  @media (max-width: 640px) { .fila-doble { flex-direction: column; } }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="nav-ventana">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  › <a href="{% url 'admin:app_list' app_label='armamento' %}">Armamento</a>
+  › <a href="{% url 'admin:armamento_equipamiento_changelist' %}">Equipamiento</a>
+  › Alta rápida
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+
+  <h1 class="titulo-ventana">Alta Rápida de Equipamiento</h1>
+  <p class="subtitulo-ventana">
+    Escriba el <strong>Tipo</strong> (Mira, Linterna, Fusil…), la <strong>marca</strong>, el
+    <strong>modelo</strong> o el <strong>N° de serie</strong> y el sistema llenará los campos
+    automáticamente con los datos ya registrados.
+  </p>
+
+  <div class="caja-ventana">
+    {% if errores %}
+    <div class="arma-errores">
+      <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <form method="post" id="form-alta-equipo">
+      {% csrf_token %}
+
+      <div class="campo-bloque">
+        <label for="arma-buscar-input">🔍 Buscar equipamiento existente</label>
+        <div class="ac-arma">
+          <input type="text" id="arma-buscar-input"
+                 placeholder="Escriba Mira, Linterna, SAR, SIG, 2505A8…" autocomplete="off">
+          <div class="ac-arma-list" id="arma-buscar-list"></div>
+        </div>
+        <div class="ayuda">Al seleccionar una opción se rellenan Tipo, Marca y Modelo automáticamente.</div>
+      </div>
+
+      <div class="fila-doble">
+        <div class="campo-bloque">
+          <label for="tipo-buscar">Tipo de Equipamiento (*)</label>
+          <div class="ac-arma" id="ac-tipo">
+            <input type="text" id="tipo-buscar" placeholder="Mira, Linterna, Fusil…" autocomplete="off">
+            <input type="hidden" name="tipo_id" id="tipo_id" value="{{ valores.tipo_id }}">
+            <div class="ac-arma-list" id="ac-tipo-list"></div>
+          </div>
+        </div>
+        <div class="campo-bloque">
+          <label for="id_estado">Estado</label>
+          <select name="estado" id="id_estado">
+            {% for val, lbl in estados %}
+            <option value="{{ val }}" {% if valores.estado == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="fila-doble">
+        <div class="campo-bloque">
+          <label for="id_marca">Marca</label>
+          <input type="text" name="marca" id="id_marca" value="{{ valores.marca }}" placeholder="Ej: SIG SAUER">
+        </div>
+        <div class="campo-bloque">
+          <label for="id_modelo">Modelo</label>
+          <input type="text" name="modelo" id="id_modelo" value="{{ valores.modelo }}" placeholder="Ej: ARAD 5">
+        </div>
+      </div>
+
+      <div class="fila-doble">
+        <div class="campo-bloque">
+          <label for="id_numero_serie">N° de Serie</label>
+          <input type="text" name="numero_serie" id="id_numero_serie" value="{{ valores.numero_serie }}"
+                 placeholder="Obligatorio salvo ítems por lote (Linternas)">
+        </div>
+        <div class="campo-bloque">
+          <label for="id_stock_disponible">Cantidad / Stock (solo ítems SIN serie)</label>
+          <input type="number" name="stock_disponible" id="id_stock_disponible" min="1"
+                 value="{{ valores.stock_disponible }}">
+        </div>
+      </div>
+
+      <div class="campo-bloque">
+        <label for="id_lote_codigo">Código de Lote (opcional)</label>
+        <input type="text" name="lote_codigo" id="id_lote_codigo" value="{{ valores.lote_codigo }}"
+               placeholder="Ej: LOTE-15">
+      </div>
+
+      <div class="panel-fila-extra" id="panel-linterna">
+        <strong>Ítem sin N° de serie (Linternas):</strong> basta con registrar <strong>Modelo + Marca + Cantidad</strong>.
+        Se controla por stock, sin grabar un N/S por unidad.
+      </div>
+
+      <div class="pie-ventana">
+        <button type="submit" class="btn-guardar">Guardar Equipamiento</button>
+        <a href="{% url 'admin:armamento_equipamiento_changelist' %}" class="btn-cancelar">Cancelar</a>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extrabody %}{{ block.super }}
+{{ tipos_json | json_script:"datos-tipos" }}
+<script>
+(function () {
+  function escapar(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+    });
+  }
+  function baseAdmin() {
+    return window.location.pathname.split("/admin/")[0] + "/admin/armamento/equipamiento/";
+  }
+  var base = baseAdmin() + "buscar-equipo/";
+  var baseTipos = baseAdmin() + "buscar-tipos/";
+
+  function configurarBuscadorGeneral(inputId, listId) {
+    var input = document.getElementById(inputId);
+    var lista = document.getElementById(listId);
+    if (!input || !lista) return;
+
+    function pintar(texto) {
+      var q = (texto || "").trim();
+      if (q.length < 2) { lista.innerHTML = ""; lista.classList.remove("is-open"); return; }
+      fetch(base + "?q=" + encodeURIComponent(q), {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (data) {
+          lista.innerHTML = "";
+          var resultados = data.resultados || [];
+          if (!resultados.length) {
+            var v = document.createElement("div");
+            v.className = "ac-arma-empty";
+            v.textContent = "Sin coincidencias. Llene los campos manualmente.";
+            lista.appendChild(v);
+            lista.classList.add("is-open");
+            return;
+          }
+          resultados.forEach(function (item) {
+            var a = document.createElement("a");
+            a.href = "javascript:void(0)";
+            a.className = "ac-arma-item";
+            var detalle = [];
+            if (item.marca) detalle.push(item.marca);
+            if (item.modelo) detalle.push(item.modelo);
+            if (item.solo_tipo) detalle.push("(solo tipo)");
+            a.innerHTML = '<span class="tg-tipo">' + escapar(item.tipo) + "</span> " +
+              '<span class="tg-detalle">' + escapar(detalle.join(" · ")) + "</span>";
+            a.addEventListener("click", function () {
+              rellenarDesdeBusqueda(item);
+              lista.innerHTML = "";
+              lista.classList.remove("is-open");
+            });
+            lista.appendChild(a);
+          });
+          lista.classList.add("is-open");
+        })
+        .catch(function () {
+          lista.innerHTML = "";
+          var e = document.createElement("div");
+          e.className = "ac-arma-empty";
+          e.textContent = "Error al buscar.";
+          lista.appendChild(e);
+          lista.classList.add("is-open");
+        });
+    }
+
+    var t = null;
+    input.addEventListener("input", function () {
+      clearTimeout(t);
+      t = setTimeout(function () { pintar(input.value); }, 160);
+    });
+    input.addEventListener("focus", function () {
+      if (input.value.trim()) pintar(input.value);
+    });
+    document.addEventListener("click", function (e) {
+      if (!lista.contains(e.target) && e.target !== input) lista.classList.remove("is-open");
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") lista.classList.remove("is-open");
+    });
+  }
+
+  function rellenarDesdeBusqueda(item) {
+    setTipo(item.tipo_id, item.tipo, item.requiere_serie);
+    if (item.marca) { var m = document.getElementById("id_marca"); if (m) m.value = item.marca; }
+    if (item.modelo) { var mo = document.getElementById("id_modelo"); if (mo) mo.value = item.modelo; }
+    var s = document.getElementById("id_numero_serie");
+    if (s) s.value = "";
+    var bi = document.getElementById("arma-buscar-input");
+    if (bi) { bi.value = item.tipo + (item.modelo ? " " + item.modelo : ""); }
+  }
+
+  function configurarTipo(inputId, listId, hiddenId) {
+    var input = document.getElementById(inputId);
+    var lista = document.getElementById(listId);
+    var hidden = document.getElementById(hiddenId);
+    if (!input || !lista || !hidden) return;
+    var tipos = [];
+
+    function normalizarTipos() {
+      try {
+        tipos = JSON.parse(document.getElementById("datos-tipos").textContent) || [];
+      } catch (e) { tipos = []; }
+    }
+    function pintar(q) {
+      normalizarTipos();
+      var filtro = (q || "").trim().toLowerCase();
+      var listaEl = lista;
+      listaEl.innerHTML = "";
+      if (!filtro) { listaEl.classList.remove("is-open"); return; }
+      var matches = tipos.filter(function (t) {
+        return (t.nombre || "").toLowerCase().indexOf(filtro) !== -1;
+      }).slice(0, 10);
+      if (!matches.length) {
+        var v = document.createElement("div");
+        v.className = "ac-arma-empty";
+        v.textContent = "Sin coincidencias. Escríbalo manualmente.";
+        listaEl.appendChild(v);
+        listaEl.classList.add("is-open");
+        return;
+      }
+      matches.forEach(function (t) {
+        var a = document.createElement("a");
+        a.href = "javascript:void(0)";
+        a.className = "ac-arma-item";
+        a.innerHTML = '<span class="tg-tipo">' + escapar(t.nombre) + "</span>";
+        a.addEventListener("click", function () {
+          setTipo(t.id, t.nombre, t.requiere_serie);
+          input.value = t.nombre;
+          listaEl.innerHTML = "";
+          listaEl.classList.remove("is-open");
+        });
+        listaEl.appendChild(a);
+      });
+      listaEl.classList.add("is-open");
+    }
+    input.addEventListener("input", function () { pintar(input.value); });
+    input.addEventListener("focus", function () { pintar(input.value); });
+    document.addEventListener("click", function (e) {
+      if (!lista.contains(e.target) && e.target !== input) lista.classList.remove("is-open");
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") lista.classList.remove("is-open");
+    });
+
+    // Preselección
+    var inicial = hidden.value;
+    if (inicial) {
+      normalizarTipos();
+      var o = tipos.filter(function (x) { return String(x.id) === String(inicial); })[0];
+      if (o) input.value = o.nombre;
+    }
+  }
+
+  function setTipo(id, nombre, requiereSerie) {
+    var hidden = document.getElementById("tipo_id");
+    if (hidden) hidden.value = id || "";
+    var input = document.getElementById("tipo-buscar");
+    if (input && nombre) input.value = nombre;
+    var serie = document.getElementById("id_numero_serie");
+    var stock = document.getElementById("id_stock_disponible");
+    var panel = document.getElementById("panel-linterna");
+    var sinSerie = requiereSerie === false || requiereSerie === 0 || requiereSerie === "0";
+    if (serie && sinSerie) {
+      serie.disabled = true;
+      serie.placeholder = "No aplica (ítem por lote/stock)";
+      serie.value = "";
+    } else if (serie) {
+      serie.disabled = false;
+      serie.placeholder = "Obligatorio salvo ítems por lote (Linternas)";
+    }
+    if (stock) stock.disabled = !sinSerie;
+    if (panel) panel.style.display = sinSerie ? "block" : "none";
+  }
+
+  configurarBuscadorGeneral("arma-buscar-input", "arma-buscar-list");
+  configurarTipo("tipo-buscar", "ac-tipo-list", "tipo_id");
+
+  // Inicializar según el estado del tipo preseleccionado
+  (function () {
+    var tiposDatos = JSON.parse(document.getElementById("datos-tipos").textContent || "[]");
+    var hidden = document.getElementById("tipo_id");
+    if (hidden && hidden.value) {
+      var t = tiposDatos.filter(function (x) { return String(x.id) === String(hidden.value); })[0];
+      if (t) setTipo(t.id, t.nombre, t.requiere_serie);
+    } else {
+      setTipo("", "", true);
+    }
+  })();
+
+  var form = document.getElementById("form-alta-equipo");
+  if (form) {
+    form.addEventListener("submit", function (e) {
+      var tipoHidden = document.getElementById("tipo_id");
+      var serie = document.getElementById("id_numero_serie");
+      var marca = document.getElementById("id_marca");
+      var modelo = document.getElementById("id_modelo");
+      if (!tipoHidden || !tipoHidden.value) {
+        alert("Seleccione el Tipo de Equipamiento.");
+        e.preventDefault();
+        return;
+      }
+      if (serie && !serie.disabled && modelo && !modelo.value.trim()) {
+        alert("Indique el Modelo del equipamiento.");
+        e.preventDefault();
+        return;
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

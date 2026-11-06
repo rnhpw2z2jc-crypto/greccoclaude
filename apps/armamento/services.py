@@ -25,6 +25,18 @@ class IngresoEquipamientoDTO:
     numero_serie: str | None = None
     cantidad: int = 1  # Solo relevante para ítems sin número de serie
     lote_codigo: str | None = None
+    marca: str = ""
+
+
+@dataclass(frozen=True)
+class ActualizarEquipamientoDTO:
+    """Estructura de datos de entrada para la edición de un ítem de equipamiento."""
+
+    equipamiento_id: int
+    modelo: str | None = None
+    marca: str | None = None
+    numero_serie: str | None = None
+    estado: str | None = None
 
 
 class EquipamientoService:
@@ -82,9 +94,12 @@ class EquipamientoService:
 
         numero_serie = data.numero_serie.strip()
 
-        if Equipamiento.objects.filter(numero_serie=numero_serie).exists():
+        if Equipamiento.objects.filter(
+            tipo=tipo, numero_serie=numero_serie
+        ).exists():
             raise ValidationError(
-                f"Ya existe equipamiento registrado con número de serie '{numero_serie}'."
+                f"Ya existe equipamiento del tipo '{tipo.nombre}' con número de "
+                f"serie '{numero_serie}'."
             )
 
         return Equipamiento.objects.create(
@@ -94,6 +109,7 @@ class EquipamientoService:
             estado=Equipamiento.EstadoEquipamiento.DISPONIBLE,
             stock_disponible=None,
             lote_codigo=None,
+            marca=data.marca,
         )
 
     @staticmethod
@@ -125,10 +141,14 @@ class EquipamientoService:
         ).first()
 
         if lote_existente:
+            if data.marca and lote_existente.marca != data.marca:
+                lote_existente.marca = data.marca
             lote_existente.stock_disponible = (
                 lote_existente.stock_disponible or 0
             ) + data.cantidad
-            lote_existente.save(update_fields=["stock_disponible", "actualizado_en"])
+            lote_existente.save(
+                update_fields=["marca", "stock_disponible", "actualizado_en"]
+            )
             return lote_existente
 
         return Equipamiento.objects.create(
@@ -138,4 +158,46 @@ class EquipamientoService:
             estado=Equipamiento.EstadoEquipamiento.DISPONIBLE,
             stock_disponible=data.cantidad,
             lote_codigo=data.lote_codigo,
+            marca=data.marca,
         )
+
+    @staticmethod
+    @transaction.atomic
+    def actualizar_equipamiento(data: ActualizarEquipamientoDTO) -> Equipamiento:
+        """Edita los metadatos de un ítem existente, revalidando la unicidad de serie."""
+        try:
+            item = Equipamiento.objects.select_related("tipo").get(pk=data.equipamiento_id)
+        except Equipamiento.DoesNotExist as exc:
+            raise ValidationError(
+                f"No existe equipamiento con id={data.equipamiento_id}."
+            ) from exc
+
+        if data.modelo is not None:
+            item.modelo = data.modelo
+
+        if data.marca is not None:
+            item.marca = data.marca
+
+        if data.estado is not None:
+            if data.estado not in Equipamiento.EstadoEquipamiento.values:
+                raise ValidationError(f"Estado '{data.estado}' no es válido.")
+            item.estado = data.estado
+
+        if data.numero_serie is not None:
+            numero_serie = data.numero_serie.strip() or None
+            if item.tipo.requiere_numero_serie and not numero_serie:
+                raise ValidationError(
+                    f"El tipo '{item.tipo.nombre}' exige número de serie obligatorio."
+                )
+            if numero_serie:
+                if Equipamiento.objects.filter(
+                    tipo=item.tipo, numero_serie=numero_serie
+                ).exclude(pk=item.pk).exists():
+                    raise ValidationError(
+                        f"Ya existe equipamiento del tipo '{item.tipo.nombre}' con "
+                        f"número de serie '{numero_serie}'."
+                    )
+            item.numero_serie = numero_serie
+
+        item.save()
+        return item

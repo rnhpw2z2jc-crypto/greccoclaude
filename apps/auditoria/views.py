@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from apps.core.permissions import PuedeOperar
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -14,7 +14,7 @@ from apps.auditoria.serializers import (
     EventoSeguridadSerializer,
     RegistroAuditoriaSerializer,
 )
-from apps.auditoria.services import AuditoriaService
+from apps.auditoria.services import AuditoriaService, EventoSeguridadService
 from apps.personal.models import Personal
 
 
@@ -24,10 +24,20 @@ class RegistroAuditoriaViewSet(viewsets.ReadOnlyModelViewSet):
     genera exclusivamente `AuditoriaMiddleware`, nunca la API.
     """
 
-    queryset = RegistroAuditoria.objects.select_related("personal").all()
+    queryset = (
+        RegistroAuditoria.objects.select_related("personal")
+        .order_by("-fecha", "-id")
+    )
     serializer_class = RegistroAuditoriaSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [PuedeOperar]
     filterset_fields = ["metodo", "codigo_respuesta", "es_operacion_critica", "personal"]
+    search_fields = [
+        "ruta",
+        "metodo",
+        "ip_origen",
+        "user_agent",
+        "personal__cip",
+    ]
 
 
 class EventoSeguridadViewSet(viewsets.ReadOnlyModelViewSet):
@@ -36,10 +46,14 @@ class EventoSeguridadViewSet(viewsets.ReadOnlyModelViewSet):
     que delega a `EventoSeguridadService.atender_evento`.
     """
 
-    queryset = EventoSeguridad.objects.select_related("personal", "atendido_por").all()
+    queryset = (
+        EventoSeguridad.objects.select_related("personal", "atendido_por")
+        .order_by("-fecha_creacion", "-id")
+    )
     serializer_class = EventoSeguridadSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [PuedeOperar]
     filterset_fields = ["tipo", "severidad", "atendido"]
+    search_fields = ["descripcion", "tipo", "personal__cip"]
 
     @action(detail=True, methods=["post"], url_path="atender")
     def atender(self, request: Request, pk: str | None = None) -> Response:

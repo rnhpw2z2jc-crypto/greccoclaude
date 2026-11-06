@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from django.db import models
 
+from apps.armamento.models import Equipamiento
 from apps.personal.models import Personal
 
 
@@ -123,121 +124,70 @@ class EventoSeguridad(models.Model):
         estado = "ATENDIDO" if self.atendido else "PENDIENTE"
         return f"[{self.severidad}] {self.tipo} - {estado}"
     
-"""
-Capa de servicios para la aplicación `auditoria`.
+class Alerta(models.Model):
+    """
+    Notificación operativa dirigida a los responsables del SAM DIROPESP.
+    """
 
-Centraliza la creación de registros de auditoría y eventos de seguridad,
-consumidos tanto por el middleware como por otras apps (autenticacion,
-afectaciones) que necesiten reportar un evento crítico.
-"""
+    class TipoAlerta(models.TextChoices):
+        STOCK_BAJO = "STOCK_BAJO", "Stock bajo de ítem sin serie"
+        AFECTACION_VENCIDA = "AFECTACION_VENCIDA", "Afectación excede plazo máximo"
+        MANTENIMIENTO_PENDIENTE = "MANTENIMIENTO_PENDIENTE", "Equipamiento en mantenimiento prolongado"
+        CUENTA_BLOQUEADA = "CUENTA_BLOQUEADA", "Efectivo con cuenta bloqueada por seguridad"
+        NO_RETORNO = "NO_RETORNO", "Equipo no retornado del servicio"
+        SERVICIO_VENCIDO = "SERVICIO_VENCIDO", "Servicio excede la duración máxima"
+        COMISION_VENCIDA = "COMISION_VENCIDA", "Comisión excede plazo previsto"
+        COMISION_NO_INICIADA = "COMISION_NO_INICIADA", "Comisión no iniciada en su fecha"
+        INTERNAMIENTO_PROLONGADO = "INTERNAMIENTO_PROLONGADO", "Equipo internado en exceso del plazo"
 
+    class Nivel(models.TextChoices):
+        INFORMATIVO = "INFORMATIVO", "Informativo"
+        MEDIA = "MEDIA", "Media"
+        ADVERTENCIA = "ADVERTENCIA", "Advertencia"
+        ALTA = "ALTA", "Alta"
+        URGENTE = "URGENTE", "Urgente"
+        CRITICA = "CRITICA", "Crítica"
 
-from dataclasses import dataclass
+    tipo: str = models.CharField(max_length=30, choices=TipoAlerta.choices)
+    nivel: str = models.CharField(max_length=15, choices=Nivel.choices)
+    mensaje: str = models.TextField()
 
-from django.utils import timezone
+    equipamiento = models.ForeignKey(
+        Equipamiento,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="alertas",
+    )
+    personal = models.ForeignKey(
+        Personal,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="alertas",
+    )
 
-from apps.auditoria.models import EventoSeguridad, RegistroAuditoria
-from apps.personal.models import Personal
+    resuelta: bool = models.BooleanField(default=False)
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_resolucion = models.DateTimeField(null=True, blank=True)
 
-# Rutas consideradas operaciones críticas para efectos de auditoría reforzada.
-RUTAS_CRITICAS: tuple[str, ...] = (
-    "/api/autenticacion/",
-    "/api/afectaciones/",
-    "/api/armamento/ingreso/",
-)
+    class Meta:
+        verbose_name = "Alerta"
+        verbose_name_plural = "Alertas"
+        ordering = ["-fecha_creacion"]
+        indexes = [
+            models.Index(fields=["tipo"]),
+            models.Index(fields=["resuelta"]),
+            models.Index(fields=["nivel"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tipo", "equipamiento", "personal"],
+                condition=models.Q(resuelta=False),
+                name="uq_alerta_activa_por_tipo_y_objeto",
+            ),
+        ]
 
-
-@dataclass(frozen=True)
-class RegistroAuditoriaDTO:
-    """Datos de entrada para crear un registro de auditoría de petición HTTP."""
-
-    metodo: str
-    ruta: str
-    codigo_respuesta: int
-    personal_id: int | None = None
-    ip_origen: str | None = None
-    user_agent: str = ""
-    duracion_ms: int = 0
-
-
-class AuditoriaService:
-    """Servicio encargado de la persistencia de bitácoras de auditoría."""
-
-    @staticmethod
-    def registrar_peticion(data: RegistroAuditoriaDTO) -> RegistroAuditoria:
-        """
-        Persiste un registro de auditoría correspondiente a una petición HTTP.
-
-        Args:
-            data: DTO con los metadatos de la petición procesada.
-
-        Returns:
-            La instancia de `RegistroAuditoria` creada.
-        """
-        return RegistroAuditoria.objects.create(
-            personal_id=data.personal_id,
-            metodo=data.metodo,
-            ruta=data.ruta,
-            codigo_respuesta=data.codigo_respuesta,
-            ip_origen=data.ip_origen,
-            user_agent=data.user_agent[:255],
-            duracion_ms=data.duracion_ms,
-            es_operacion_critica=AuditoriaService.es_ruta_critica(data.ruta),
-        )
-
-    @staticmethod
-    def es_ruta_critica(ruta: str) -> bool:
-        """Determina si una ruta corresponde a una operación sensible del sistema."""
-        return any(ruta.startswith(prefijo) for prefijo in RUTAS_CRITICAS)
-
-
-class EventoSeguridadService:
-    """Servicio encargado de la creación y atención de eventos de seguridad."""
-
-    @staticmethod
-    def registrar_evento(
-        tipo: str,
-        severidad: str,
-        descripcion: str,
-        personal: Personal | None = None,
-    ) -> EventoSeguridad:
-        """
-        Crea un nuevo evento de seguridad para revisión del Oficial de Seguridad.
-
-        Args:
-            tipo: Uno de `EventoSeguridad.TipoEvento`.
-            severidad: Uno de `EventoSeguridad.Severidad`.
-            descripcion: Detalle legible del evento.
-            personal: Efectivo relacionado al evento, si aplica.
-
-        Returns:
-            La instancia de `EventoSeguridad` creada.
-        """
-        return EventoSeguridad.objects.create(
-            tipo=tipo,
-            severidad=severidad,
-            descripcion=descripcion,
-            personal=personal,
-        )
-
-    @staticmethod
-    def atender_evento(evento_id: int, atendido_por: Personal) -> EventoSeguridad:
-        """
-        Marca un evento de seguridad como atendido.
-
-        Args:
-            evento_id: PK del `EventoSeguridad` a atender.
-            atendido_por: Efectivo responsable que atiende el evento.
-
-        Returns:
-            La instancia de `EventoSeguridad` actualizada.
-
-        Raises:
-            EventoSeguridad.DoesNotExist: Si el evento no existe.
-        """
-        evento = EventoSeguridad.objects.get(pk=evento_id)
-        evento.atendido = True
-        evento.atendido_por = atendido_por
-        evento.fecha_atencion = timezone.now()
-        evento.save(update_fields=["atendido", "atendido_por", "fecha_atencion"])
-        return evento
+    def __str__(self) -> str:
+        estado = "RESUELTA" if self.resuelta else "PENDIENTE"
+        return f"[{self.nivel}] {self.tipo} - {estado}"

@@ -23,6 +23,15 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY: str = env("DJANGO_SECRET_KEY", default="inseguro-solo-para-desarrollo")
 
 # ----------------------------------------------------------------------
+# Autenticación de efectivos (CIP + contraseña / biometría)
+# ----------------------------------------------------------------------
+# Por ahora el acceso al sistema es SOLO el panel administrativo (Django
+# Admin / auth.User). El módulo de autenticación de Personal (login,
+# huella, sesiones y tokens) queda deshabilitado hasta su implementación
+# futura: sus rutas /api/autenticacion/ no se montan.
+AUTENTICACION_PERSONAL_HABILITADA: bool = False
+
+# ----------------------------------------------------------------------
 # Aplicaciones instaladas
 # ----------------------------------------------------------------------
 DJANGO_APPS: list[str] = [
@@ -37,6 +46,7 @@ DJANGO_APPS: list[str] = [
 THIRD_PARTY_APPS: list[str] = [
     "rest_framework",
     "corsheaders",
+    "django_filters",
     "django_celery_beat",
     "django_celery_results",
 ]
@@ -48,6 +58,7 @@ LOCAL_APPS: list[str] = [
     "apps.afectaciones.apps.AfectacionesConfig",
     "apps.auditoria.apps.AuditoriaConfig",
     "apps.alertas.apps.AlertasConfig",
+    "apps.operaciones.apps.OperacionesConfig",
 ]
 
 INSTALLED_APPS: list[str] = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -60,9 +71,7 @@ MIDDLEWARE: list[str] = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # 📱 Línea para los estilos en el celular
     "django.contrib.sessions.middleware.SessionMiddleware",
-    # ... los demás se quedan igual ...
     "corsheaders.middleware.CorsMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -70,6 +79,8 @@ MIDDLEWARE: list[str] = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Middleware propio de SIGARM (FASE 4): audita cada petición a /api/.
     "apps.auditoria.middleware.AuditoriaMiddleware",
+    # SIGARM: evita que el navegador sirva páginas admin viejas (caché).
+    "apps.core.middleware.NoCacheAdminMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -129,6 +140,9 @@ import os
 STATIC_URL = "/static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 
+FRONTEND_DIST_DIR = os.path.join(BASE_DIR, "frontend", "dist")
+STATICFILES_DIRS: list[str] = [FRONTEND_DIST_DIR]
+
 # Comprime los archivos para que cargue rápido con los datos del celular
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
@@ -138,15 +152,25 @@ STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "apps.autenticacion.authentication.SesionActivaAuthentication",
+        # Fallback para el Django Admin: autentica el panel con la sesión del
+        # navegador (útil cuando el módulo de autenticación biométrica está off).
+        "rest_framework.authentication.SessionAuthentication",
     ],
+    # Exige sesión activa **y** un rol operativo (ADMIN o ARMERO) para
+    # cualquier operación, incluida la lectura.
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
+        "apps.core.permissions.PuedeOperar",
     ],
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
-    "PAGE_SIZE": 25,
+"DEFAULT_PAGINATION_CLASS": "apps.core.pagination.SigarmPagination",
+"PAGE_SIZE": 25,
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+        "rest_framework.filters.OrderingFilter",
+    ],
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.ScopedRateThrottle",
     ],
@@ -174,6 +198,9 @@ CELERY_TIMEZONE = TIME_ZONE
 
 ALLOWED_HOSTS = ["*", "127.0.0.1", "localhost"]
 
+# Panel admin embebible en la SPA (mismo origen)
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
 CELERY_BEAT_SCHEDULE = {
     "verificar-afectaciones-vencidas": {
         "task": "alertas.verificar_afectaciones_vencidas",
@@ -190,6 +217,22 @@ CELERY_BEAT_SCHEDULE = {
     "verificar-cuentas-bloqueadas": {
         "task": "alertas.verificar_cuentas_bloqueadas",
         "schedule": timedelta(minutes=15),
+    },
+    "cerrar-servicios-vencidos": {
+        "task": "operaciones.cerrar_servicios_vencidos",
+        "schedule": timedelta(hours=1),
+    },
+    "alertar-no-retorno": {
+        "task": "operaciones.alertar_no_retorno",
+        "schedule": timedelta(minutes=30),
+    },
+    "alertar-comisiones-vencidas": {
+        "task": "operaciones.alertar_comisiones_vencidas",
+        "schedule": timedelta(hours=6),
+    },
+    "alertar-internamientos-prolongados": {
+        "task": "operaciones.alertar_internamientos_prolongados",
+        "schedule": timedelta(hours=12),
     },
 }
 

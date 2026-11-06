@@ -1,0 +1,246 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}{% translate 'Sign in' %} | SIGARM{% endblock %}
+
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+
+{% block usertools %}{% endblock %}
+{% block nav-global %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block header %}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* ═══════════════════════════════════════════════════
+     SIGARM — LOGIN INSTITUCIONAL
+     Tema claro, sólido y profesional (sin glassmorphism).
+     ═══════════════════════════════════════════════════ */
+  body.login {
+    background: #eef0f3;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  .login-wrap {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px 16px;
+    background:
+      radial-gradient(900px 400px at 50% -10%, #dfe7e1 0%, transparent 65%),
+      #eef0f3;
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+    background: #ffffff;
+    border: 1px solid #e2e6ea;
+    border-top: 4px solid #0b3d2e;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(16, 24, 40, 0.10);
+    padding: 34px 32px 28px;
+  }
+
+  .login-brand {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .login-logo {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 12px;
+    border-radius: 12px;
+    background: #0b3d2e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+  }
+  .login-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #111827;
+  }
+  .login-subtitle {
+    margin: 4px 0 0;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #6b7280;
+  }
+
+  .login-divider {
+    height: 1px;
+    background: #eef0f3;
+    margin: 0 0 22px;
+  }
+
+  #login-form .form-row {
+    padding: 0 0 18px;
+    border: none;
+  }
+  #login-form .form-row label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #4b5563;
+  }
+  #login-form input[type="text"],
+  #login-form input[type="password"] {
+    width: 100% !important;
+    padding: 11px 14px !important;
+    border: 1px solid #d1d6dc !important;
+    border-radius: 8px !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 14px !important;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  #login-form input[type="text"]:focus,
+  #login-form input[type="password"]:focus {
+    border-color: #145c45 !important;
+    box-shadow: 0 0 0 3px rgba(20, 92, 69, 0.14) !important;
+  }
+
+  .login-errors {
+    margin-bottom: 10px;
+  }
+  .login-errors .errorlist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .login-errors .errorlist li {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 9px 12px;
+    margin-bottom: 6px;
+  }
+
+  #login-form .submit-row {
+    padding: 6px 0 0;
+    border: none;
+  }
+  #login-form .submit-row input {
+    width: 100%;
+    padding: 13px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #0b3d2e;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  #login-form .submit-row input:hover {
+    background: #145c45;
+  }
+  #login-form .submit-row input:active {
+    background: #0b3d2e;
+  }
+
+  .password-reset-link {
+    text-align: center;
+    margin-top: 12px;
+  }
+  .password-reset-link a {
+    color: #145c45;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .password-reset-link a:hover {
+    text-decoration: underline;
+  }
+
+  .login-footer {
+    margin: 22px 0 0;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #9ca3af;
+  }
+
+  .login-copy {
+    margin: 0;
+    font-size: 11px;
+    color: #9ca3af;
+    letter-spacing: 0.3px;
+  }
+
+  @media (max-width: 480px) {
+    .login-card { padding: 28px 22px 24px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="login-logo">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      </div>
+      <h1 class="login-title">SIGARM</h1>
+      <p class="login-subtitle">SAM DIROPESP · OPERADORES ESPECIALES</p>
+    </div>
+
+    <div class="login-divider"></div>
+
+    <form action="{{ app_path }}" method="post" id="login-form">
+      {% csrf_token %}
+      <div class="form-row">
+        {% if form.username.errors %}<div class="login-errors">{{ form.username.errors }}</div>{% endif %}
+        <label for="id_username">CIP del efectivo</label>
+        {{ form.username }}
+      </div>
+      <div class="form-row">
+        {% if form.password.errors %}<div class="login-errors">{{ form.password.errors }}</div>{% endif %}
+        <label for="id_password">Contraseña</label>
+        {{ form.password }}
+        <input type="hidden" name="next" value="{{ next }}" />
+      </div>
+      {% url 'admin_password_reset' as password_reset_url %}
+      {% if password_reset_url %}
+      <div class="password-reset-link">
+        <a href="{{ password_reset_url }}">{% translate 'Forgotten your password or username?' %}</a>
+      </div>
+      {% endif %}
+      <div class="submit-row">
+        <input type="submit" value="{% translate 'Log in' %}" />
+      </div>
+    </form>
+
+    <p class="login-footer">
+      Acceso restringido.<br>
+      Toda autenticación queda registrada en la bitácora de auditoría.
+    </p>
+  </div>
+
+  <p class="login-copy">SIGARM v1.0 — Sistema de Gestión de Armamento y Equipamiento Táctico</p>
+</div>
+{% endblock %}

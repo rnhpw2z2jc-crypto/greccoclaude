@@ -60,6 +60,7 @@ class Equipamiento(models.Model):
         DISPONIBLE = "DISPONIBLE", "Disponible"
         ASIGNADO = "ASIGNADO", "Asignado"
         MANTENIMIENTO = "MANTENIMIENTO", "Mantenimiento"
+        INTERNADO = "INTERNADO", "Internado"
         BAJA = "BAJA", "Baja"
 
     tipo = models.ForeignKey(
@@ -70,6 +71,12 @@ class Equipamiento(models.Model):
     modelo: str = models.CharField(
         max_length=100,
         help_text="Modelo específico del equipamiento (Ej: ARAD 5, SIG SAUER).",
+    )
+    marca: str = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="Marca/fabricante del equipamiento (Ej: SIG SAUER, IWI, ENVOSTAR).",
     )
     numero_serie: str | None = models.CharField(
         max_length=100,
@@ -109,12 +116,13 @@ class Equipamiento(models.Model):
             models.Index(fields=["numero_serie"]),
         ]
         constraints = [
-            # numero_serie debe ser único SOLO cuando no es nulo
-            # (permite múltiples registros de linternas con numero_serie=None).
+            # El número de serie debe ser único DENTRO de cada tipo de equipamiento,
+            # no globalmente: una Placa Balística y un Casco pueden compartir
+            # numeración (Ej: placa 377 y casco 377 son ítems distintos).
             UniqueConstraint(
-                fields=["numero_serie"],
+                fields=["tipo", "numero_serie"],
                 condition=Q(numero_serie__isnull=False),
-                name="uq_equipamiento_numero_serie_no_nulo",
+                name="uq_equipamiento_serie_por_tipo",
             ),
         ]
 

@@ -36,6 +36,7 @@ class PersonalSerializer(serializers.ModelSerializer):
             "id", "cip", "dni", "nombres", "apellidos",
             "categoria", "categoria_nombre", "grado", "grado_nombre",
             "estado", "tiene_huella_enrolada", "creado_en", "actualizado_en",
+            "tiene_novedad_pendiente", "fecha_inicio_novedad",
         ]
         read_only_fields = ["id", "creado_en", "actualizado_en"]
 
@@ -56,4 +57,66 @@ class RegistrarPersonalInputSerializer(serializers.Serializer):
     estado = serializers.ChoiceField(
         choices=Personal.EstadoOperativo.choices,
         default=Personal.EstadoOperativo.ACTIVO,
+    )
+
+
+class ActualizarPersonalInputSerializer(serializers.Serializer):
+    """Serializer de ENTRADA para el endpoint de edición de un efectivo."""
+
+    cip = serializers.CharField(max_length=9, required=False, allow_blank=True)
+    dni = serializers.CharField(max_length=8, required=False, allow_blank=True)
+    nombres = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    apellidos = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    categoria_id = serializers.IntegerField(required=False, allow_null=True)
+    grado_id = serializers.IntegerField(required=False, allow_null=True)
+    huella_digital_id = serializers.CharField(required=False, allow_null=True)
+    estado = serializers.ChoiceField(
+        choices=Personal.EstadoOperativo.choices,
+        required=False,
+    )
+
+
+class ActaCompromisoInputSerializer(serializers.Serializer):
+    """
+    Serializer de ENTRADA para emitir un acta de compromiso.
+
+    Ejemplo de payload:
+    {
+        "personal_ids": [12, 45],       // opcional: vacío = todos los que deben firmar
+        "plazo_dias": 7,                // opcional: por defecto 7
+        "motivo": "Faltantes de accesorios reportados",
+        "lugar": "Lima"
+    }
+    """
+
+    personal_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        required=False,
+        allow_empty=True,
+        help_text="Efectivos a convocar. Vacío = los que tengan novedades o devoluciones.",
+    )
+    plazo_dias = serializers.IntegerField(required=False, min_value=1, max_value=365)
+    motivo = serializers.CharField(required=False, allow_blank=True, default="")
+    lugar = serializers.CharField(required=False, allow_blank=True, default="Lima", max_length=150)
+    encargado_id = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "Encargado que constata la falta y concede el plazo. Si se omite, "
+            "se toma el encargado de la afectación más reciente."
+        ),
+    )
+
+
+class FirmaActaInputSerializer(serializers.Serializer):
+    """Serializer de ENTRADA para registrar la firma de un participante del acta."""
+
+    personal_id = serializers.IntegerField(
+        help_text="Id del efectivo cuya firma se registra.",
+    )
+    observacion = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        max_length=255,
     )

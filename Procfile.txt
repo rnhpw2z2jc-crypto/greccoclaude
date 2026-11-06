@@ -1,1 +1,1 @@
-web: gunicorn greccoclaude.wsgi:application --env DJANGO_SETTINGS_MODULE=settings.base
+web: gunicorn config.wsgi:application --env DJANGO_SETTINGS_MODULE=config.settings.development

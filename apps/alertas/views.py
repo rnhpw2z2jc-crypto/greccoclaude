@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from apps.core.permissions import PuedeOperar
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -21,10 +21,11 @@ class AlertaViewSet(viewsets.ReadOnlyModelViewSet):
     marcarlas como resueltas.
     """
 
-    queryset = Alerta.objects.select_related("equipamiento", "personal").all()
+    queryset = Alerta.objects.select_related("equipamiento", "personal").order_by("-id")
     serializer_class = AlertaSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [PuedeOperar]
     filterset_fields = ["tipo", "nivel", "resuelta"]
+    search_fields = ["mensaje", "tipo", "equipamiento__numero_serie", "personal__cip"]
 
     @action(detail=False, methods=["get"], url_path="pendientes")
     def pendientes(self, request: Request) -> Response:

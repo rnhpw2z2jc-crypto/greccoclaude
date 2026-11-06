@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #app {
+  height: 100%;
+}
+
+body {
+  @apply bg-tact-950 text-slate-300 antialiased;
+  background-image: radial-gradient(1200px 600px at 80% -10%, rgba(16, 185, 129, 0.08), transparent 60%);
+}
+
+/* Rail táctico permanente en los costados */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  z-index: 60;
+  pointer-events: none;
+}
+body::before {
+  left: 0;
+  background: linear-gradient(180deg, #10b981, #065f46 30%, transparent 50%, #065f46 70%, #10b981);
+}
+body::after {
+  right: 0;
+  background: linear-gradient(180deg, #10b981, #065f46 30%, transparent 50%, #065f46 70%, #10b981);
+}
+
+/* Cabecera de sección táctica */
+.t-head {
+  @apply font-display text-2xl font-bold uppercase tracking-widest text-slate-100;
+}
+.t-head::before {
+  content: '// ';
+  @apply text-sigarm-500;
+}
+.t-kicker {
+  @apply uppercase text-[10px] font-semibold tracking-[0.22em] text-sigarm-400/70;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-tact-700 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-sigarm-700;
+}

@@ -11,7 +11,7 @@ from __future__ import annotations
 from django.contrib import admin
 from django.http import HttpRequest
 
-from apps.auditoria.models import EventoSeguridad, RegistroAuditoria
+from apps.auditoria.models import Alerta, EventoSeguridad, RegistroAuditoria
 
 
 @admin.register(RegistroAuditoria)

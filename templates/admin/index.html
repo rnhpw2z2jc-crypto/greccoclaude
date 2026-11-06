@@ -1,0 +1,886 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+/* ═══════════════════════════════════════════════
+   SIGARM — PANEL DE CONTROL OPERATIVO
+   Estilo tradicional: tema claro, sólido y 100% funcional.
+   ═══════════════════════════════════════════════ */
+* { box-sizing: border-box; }
+#content { padding: 24px 30px; }
+
+/* ── GLOBAL SEARCH ── */
+.global-search {
+  position: relative;
+  max-width: 720px;
+  margin: 0 auto 26px;
+}
+.global-search-input {
+  width: 100%;
+  padding: 14px 18px 14px 46px;
+  font-size: 16px;
+  border: 2px solid #e4e7eb;
+  border-radius: 10px;
+  background: #ffffff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") no-repeat 16px center;
+  color: #111827;
+  outline: none;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+.global-search-input:focus {
+  border-color: #0b3d2e;
+  box-shadow: 0 0 0 3px rgba(11, 61, 46, 0.12);
+}
+.global-search-input::placeholder { color: #9ca3af; }
+.global-search-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: #ffffff;
+  border: 1px solid #e4e7eb;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16);
+  overflow: hidden;
+  display: none;
+}
+.global-search-dropdown.is-open { display: block; }
+.gs-group {
+  padding: 6px 12px 2px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #9ca3af;
+}
+.gs-item {
+  display: block;
+  padding: 10px 14px;
+  text-decoration: none;
+  border-top: 1px solid #f3f4f6;
+}
+.gs-item:hover { background: #f4f9f7; }
+.gs-title {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #111827;
+}
+.gs-detail {
+  display: block;
+  font-size: 11.5px;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+.gs-sello {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.gs-sello.equipo  { background: #eff6ff; color: #2563eb; }
+.gs-sello.persona { background: #ecfdf5; color: #059669; }
+.gs-empty {
+  padding: 18px 14px;
+  font-size: 13px;
+  color: #9ca3af;
+  text-align: center;
+}
+@media (max-width: 480px) {
+  .global-search { max-width: 100%; }
+  .global-search-input { padding: 12px 14px 12px 40px; font-size: 15px; }
+}
+
+/* ── KPI ROW ── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
+  margin-bottom: 26px;
+}
+.kpi-card {
+  background: #ffffff;
+  border: 1px solid #e4e7eb;
+  border-top-width: 4px;
+  border-radius: 8px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+.kpi-card[data-accent="cyan"]    { border-top-color: #0891b2; }
+.kpi-card[data-accent="green"]   { border-top-color: #10b981; }
+.kpi-card[data-accent="amber"]   { border-top-color: #f59e0b; }
+.kpi-card[data-accent="blue"]    { border-top-color: #3b82f6; }
+.kpi-card[data-accent="gold"]    { border-top-color: #16a34a; }
+.kpi-card[data-accent="red"]     { border-top-color: #ef4444; }
+.kpi-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kpi-value {
+  display: block;
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #111827;
+}
+.kpi-card[data-accent="cyan"] .kpi-value  { color: #0891b2; }
+.kpi-card[data-accent="green"] .kpi-value { color: #10b981; }
+.kpi-card[data-accent="amber"] .kpi-value { color: #b45309; }
+.kpi-card[data-accent="blue"] .kpi-value  { color: #2563eb; }
+.kpi-card[data-accent="gold"] .kpi-value  { color: #16a34a; }
+.kpi-card[data-accent="red"] .kpi-value   { color: #dc2626; }
+
+/* ── INVENTARIO POR TIPO DE EQUIPAMIENTO ── */
+.inv-panel { margin-bottom: 26px; }
+.inv-panel .panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eef0f3;
+}
+.inv-panel .panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+.inv-panel .panel-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2563eb;
+  text-decoration: none;
+}
+.inv-panel .panel-link:hover { text-decoration: underline; }
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.inv-card {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #e4e7eb;
+  border-top-width: 4px;
+  border-radius: 8px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+.inv-card[data-accent="cyan"]   { border-top-color: #0891b2; }
+.inv-card[data-accent="green"]  { border-top-color: #10b981; }
+.inv-card[data-accent="amber"]  { border-top-color: #f59e0b; }
+.inv-card[data-accent="blue"]   { border-top-color: #3b82f6; }
+.inv-card[data-accent="gold"]   { border-top-color: #16a34a; }
+.inv-card[data-accent="red"]    { border-top-color: #ef4444; }
+.inv-title {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-total {
+  display: block;
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #111827;
+}
+.inv-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.inv-disp { color: #059669; }
+.inv-afe  { color: #2563eb; }
+.inv-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #eef0f3;
+  margin-top: 10px;
+}
+.inv-bar .seg-disp { background: #10b981; }
+.inv-bar .seg-afe  { background: #3b82f6; }
+
+/* ── FULL WIDTH: USAR TODO EL CAMPO DE LA PÁGINA ── */
+#container { min-width: 0; }
+.dashboard #content {
+  width: 100%;
+  max-width: none;
+}
+#content-main { max-width: 100%; box-sizing: border-box; }
+
+/* ── MAIN GRID ── */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+/* ── MODULE CARDS ── */
+.module-card {
+  background: #ffffff;
+  border: 1px solid #e4e7eb;
+  border-radius: 8px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+.module-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eef0f3;
+}
+.module-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+.module-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-variant-numeric: tabular-nums;
+}
+.module-badge.is-success { background: #ecfdf5; color: #059669; }
+.module-badge.is-warning { background: #fffbeb; color: #b45309; }
+.module-badge.is-danger  { background: #fef2f2; color: #dc2626; }
+.module-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.module-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #4b5563;
+}
+.stat-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background: #9ca3af;
+}
+.stat-dot.active  { background: #22c55e; }
+.stat-dot.warning { background: #f59e0b; }
+.stat-dot.danger  { background: #ef4444; }
+.stat-dot.info    { background: #3b82f6; }
+.module-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.module-btn-primary {
+  background: #0b3d2e;
+  color: #ffffff;
+}
+.module-btn-primary:hover {
+  background: #145c45;
+  color: #ffffff;
+}
+
+/* ── BIOMETRIC TAG ── */
+.biometric-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+.biometric-tag .tag-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+/* ── RECENT ACTIONS ── */
+.recent-actions-list {
+  list-style: none;
+  margin: 0; padding: 0;
+}
+.recent-actions-list li {
+  padding: 6px 0;
+  font-size: 12.5px;
+  color: #4b5563;
+  border-bottom: 1px solid #f3f4f6;
+}
+.recent-actions-list li:last-child { border-bottom: none; }
+.action-label {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-right: 6px;
+}
+.action-label.added   { background: #ecfdf5; color: #059669; }
+.action-label.changed { background: #eff6ff; color: #2563eb; }
+.action-label.deleted { background: #fef2f2; color: #dc2626; }
+
+/* ── RELACIÓN DE AFECTACIONES ── */
+.afectaciones-panel { margin-bottom: 26px; }
+.afectaciones-panel .panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eef0f3;
+}
+.afectaciones-panel .panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+.afectaciones-panel .panel-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2563eb;
+  text-decoration: none;
+}
+.afectaciones-panel .panel-link:hover { text-decoration: underline; }
+.afectaciones-panel .panel-acciones {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.af-btn-nueva {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  color: #ffffff;
+  background: #0b3d2e;
+}
+.af-btn-nueva:hover { background: #145c45; color: #ffffff; }
+.afectaciones-table-wrap { overflow-x: auto; margin-top: 4px; }
+.afectaciones-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 860px;
+}
+.afectaciones-table thead th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #6b7280;
+  border-bottom: 1px solid #e4e7eb;
+  background: #fafbfc;
+}
+.afectaciones-table tbody td {
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #1f2937;
+  border-bottom: 1px solid #f1f3f5;
+}
+.afectaciones-table tbody tr:hover { background: #fafbfc; }
+.af-efectivo { font-weight: 600; }
+.af-equipo { color: #374151; }
+.af-serie {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 11px;
+  color: #6b7280;
+}
+.af-estado {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.af-estado.is-activa    { background: #ecfdf5; color: #059669; }
+.af-estado.is-devuelta  { background: #eff6ff; color: #2563eb; }
+.af-estado.is-extraviada{ background: #fef2f2; color: #dc2626; }
+.af-fecha { color: #6b7280; font-size: 12px; white-space: nowrap; }
+.af-acciones { white-space: nowrap; text-align: right; }
+.af-btn {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  margin-left: 4px;
+  color: #ffffff;
+}
+.af-btn-imprimir { background: #16a34a; }
+.af-btn-imprimir:hover { background: #15803d; }
+.af-btn-editar { background: #7c3aed; }
+.af-btn-editar:hover { background: #6d28d9; }
+.af-btn-eliminar { background: #dc2626; }
+.af-btn-eliminar:hover { background: #b91c1c; }
+.af-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: #9ca3af;
+  font-size: 13px;
+}
+
+/* ── RESPONSIVE ── */
+@media (min-width: 1600px) {
+  .kpi-card { padding: 18px 22px; }
+  .kpi-value { font-size: 34px; }
+  .inv-card { padding: 16px 18px; }
+  .inv-total { font-size: 34px; }
+}
+@media (max-width: 1100px) {
+  .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 768px) {
+  #container { min-width: 0; }
+  #content { padding: 16px 14px !important; }
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpi-value { font-size: 24px; }
+  .inv-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+  .module-card { padding: 14px; }
+  .inv-panel .panel-head,
+  .afectaciones-panel .panel-head { flex-wrap: wrap; }
+  .af-acciones .af-btn { margin: 4px 4px 0 0; }
+  .afectaciones-table-wrap { margin-top: 8px; }
+}
+@media (max-width: 480px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-label { font-size: 10px; }
+  .inv-meta { flex-direction: column; gap: 2px; }
+  .inv-total { font-size: 26px; }
+  .af-btn-nueva { width: 100%; text-align: center; }
+}
+</style>
+{% endblock %}
+
+{% block coltype %}colMS{% endblock %}
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+
+<!-- ═══════════════ BÚSQUEDA GLOBAL ═══════════════ -->
+<div class="global-search" id="global-search">
+  <input
+    type="search"
+    id="global-search-input"
+    class="global-search-input"
+    placeholder="Buscar arma, equipo o personal… (serie, modelo, nombre, CIP)"
+    autocomplete="off"
+    aria-label="Búsqueda global"
+  >
+  <div class="global-search-dropdown" id="global-search-dropdown"></div>
+</div>
+
+<!-- ═══════════════ KPI CARDS ═══════════════ -->
+<div class="kpi-grid">
+  <div class="kpi-card" data-accent="cyan">
+    <span class="kpi-label">Total Equipamiento</span>
+    <span class="kpi-value">{{ kpi_total_equipo|default:"0" }}</span>
+  </div>
+  <div class="kpi-card" data-accent="green">
+    <span class="kpi-label">Disponibles Almacén</span>
+    <span class="kpi-value">{{ kpi_disponibles|default:"0" }}</span>
+  </div>
+  <div class="kpi-card" data-accent="amber">
+    <span class="kpi-label">En Mantenimiento</span>
+    <span class="kpi-value">{{ kpi_en_mantenimiento|default:"0" }}</span>
+  </div>
+  <div class="kpi-card" data-accent="blue">
+    <span class="kpi-label">En Afectación</span>
+    <span class="kpi-value">{{ kpi_asignados|default:"0" }}</span>
+  </div>
+  <div class="kpi-card" data-accent="gold">
+    <span class="kpi-label">Efectivos Activos</span>
+    <span class="kpi-value">{{ kpi_personal_activo|default:"0" }}</span>
+  </div>
+  <div class="kpi-card" data-accent="red">
+    <span class="kpi-label">Alertas Pendientes</span>
+    <span class="kpi-value">{{ kpi_alertas_no_resueltas|default:"0" }}</span>
+  </div>
+</div>
+
+<!-- ═══════════════ INVENTARIO POR TIPO DE EQUIPAMIENTO ═══════════════ -->
+<div class="module-card inv-panel">
+  <div class="panel-head">
+    <div class="panel-title"><span>📦</span><span>Inventario por Tipo de Equipamiento</span></div>
+    <a class="panel-link" href="{% url 'admin:armamento_equipamiento_changelist' %}">Gestionar inventario →</a>
+  </div>
+  <div class="inv-grid">
+    {% for r in equipos_por_tipo %}
+    <div class="inv-card" data-accent="{% cycle 'cyan' 'green' 'amber' 'blue' 'gold' as inv_accent %}">
+      <span class="inv-title">{{ r.nombre }}</span>
+      <span class="inv-total">{{ r.total }}</span>
+      <div class="inv-meta">
+        <span class="inv-disp">● {{ r.disponible }} disponibles</span>
+        <span class="inv-afe">● {{ r.afectado }} afectados</span>
+      </div>
+      <div class="inv-bar">
+        <span class="seg-disp" style="width:{% widthratio r.disponible r.total 100 %}%;"></span>
+        <span class="seg-afe" style="width:{% widthratio r.afectado r.total 100 %}%;"></span>
+      </div>
+    </div>
+    {% empty %}
+    <div class="af-empty">Aún no hay equipamiento registrado.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ═══════════════ RELACIÓN DE AFECTACIONES ═══════════════ -->
+<div class="module-card afectaciones-panel">
+  <div class="panel-head">
+    <div class="panel-title">
+      <span>Relación de Afectaciones (últimas {{ afectaciones_recientes|length }})</span>
+    </div>
+    <div class="panel-acciones">
+      <a class="af-btn-nueva" href="{% url 'admin:afectaciones_afectacion_add' %}">➕ Nueva Afectación</a>
+      <a class="panel-link" href="{% url 'admin:afectaciones_afectacion_changelist' %}">Ver todas →</a>
+    </div>
+  </div>
+  {% if afectaciones_recientes %}
+  <div class="afectaciones-table-wrap">
+    <table class="afectaciones-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Efectivo</th>
+          <th>Equipamiento</th>
+          <th>Estado</th>
+          <th>Fecha</th>
+          <th class="af-acciones">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in afectaciones_recientes %}
+        <tr>
+          <td style="color:#6b7280;">#{{ a.id }}</td>
+          <td>
+            <span class="af-efectivo">{{ a.personal.grado }} {{ a.personal.apellidos }}, {{ a.personal.nombres }}</span><br>
+            <span class="af-serie">CIP {{ a.personal.cip }} · Cant: {{ a.cantidad }}</span>
+          </td>
+          <td>
+            <span class="af-equipo">{{ a.equipamiento.tipo.nombre }} {{ a.equipamiento.modelo }}</span><br>
+            <span class="af-serie">{% if a.equipamiento.numero_serie %}S/N: {{ a.equipamiento.numero_serie }}{% else %}Lote: {{ a.equipamiento.lote_codigo|default:"s/n" }}{% endif %}</span>
+          </td>
+          <td>
+            <span class="af-estado {% if a.estado == 'ACTIVA' %}is-activa{% elif a.estado == 'DEVUELTA' %}is-devuelta{% else %}is-extraviada{% endif %}">
+              {{ a.estado }}
+            </span>
+          </td>
+          <td class="af-fecha">{{ a.fecha_afectacion|date:"d/m/Y H:i" }}</td>
+          <td class="af-acciones">
+            <a class="af-btn af-btn-imprimir" href="afectaciones/afectacion/acta-pdf/{{ a.id }}/" target="_blank">🖨️ Acta</a>
+            <a class="af-btn af-btn-imprimir" href="afectaciones/afectacion/acta-pdf-descargar/{{ a.id }}/">📥 PDF</a>
+            <a class="af-btn af-btn-editar" href="afectaciones/afectacion/{{ a.id }}/change/">✏️ Editar</a>
+            <a class="af-btn af-btn-eliminar" href="afectaciones/afectacion/{{ a.id }}/delete/">🗑️ Eliminar</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="af-empty">No hay afectaciones registradas todavía.</div>
+  {% endif %}
+</div>
+
+<!-- ═══════════════ MODULE GRID ═══════════════ -->
+<div class="dashboard-grid">
+
+  {# ─── LEFT COLUMN — OPERATIVA ─── #}
+  <div class="dashboard-col">
+
+    {% for app in app_list %}
+    {% if app.app_label == 'afectaciones' %}
+    <div class="module-card" data-app="afectaciones">
+      <div class="module-card-header">
+        <div class="module-card-title"><span>📋</span><span>{{ app.name }}</span></div>
+        <span class="module-badge">{{ kpi_total_afectaciones|default:"0" }}</span>
+      </div>
+      <div class="module-stats">
+        <span class="module-stat"><span class="stat-dot active"></span>{{ kpi_asignados|default:"0" }} activas</span>
+        <span class="module-stat"><span class="stat-dot danger"></span>{{ kpi_alertas_pendientes|default:"0" }} extraviadas</span>
+      </div>
+      <a href="{{ app.app_url }}" class="module-btn module-btn-primary">Ir a {{ app.name }}</a>
+    </div>
+    {% endif %}
+
+    {% if app.app_label == 'armamento' %}
+    <div class="module-card" data-app="armamento">
+      <div class="module-card-header">
+        <div class="module-card-title"><span>🔧</span><span>Armamento SAM DIROPESP</span></div>
+        <span class="module-badge">{{ kpi_total_equipo|default:"0" }}</span>
+      </div>
+      <div class="module-stats">
+        <span class="module-stat"><span class="stat-dot active"></span>{{ kpi_disponibles|default:"0" }} disponibles</span>
+        <span class="module-stat"><span class="stat-dot warning"></span>{{ kpi_en_mantenimiento|default:"0" }} en mantenimiento</span>
+      </div>
+      <a href="{{ app.app_url }}" class="module-btn module-btn-primary">Ir a {{ app.name }}</a>
+    </div>
+    {% endif %}
+
+    {% if app.app_label == 'personal' %}
+    <div class="module-card" data-app="personal">
+      <div class="module-card-header">
+        <div class="module-card-title"><span>🦅</span><span>{{ app.name }}</span></div>
+        <span class="module-badge is-success">{{ kpi_personal_activo|default:"0" }}</span>
+      </div>
+      <div class="module-stats">
+        <span class="module-stat"><span class="stat-dot active"></span>{{ kpi_personal_activo|default:"0" }} activos</span>
+        <span class="module-stat"><span class="stat-dot info"></span>{{ kpi_personal_total|default:"0" }} registrados</span>
+      </div>
+      <a href="{{ app.app_url }}" class="module-btn module-btn-primary">Ir a {{ app.name }}</a>
+    </div>
+    {% endif %}
+    {% endfor %}
+
+  </div>
+
+  {# ─── RIGHT COLUMN — SEGURIDAD ─── #}
+  <div class="dashboard-col">
+
+    {% for app in app_list %}
+    {% if app.app_label == 'auditoria' %}
+    <div class="module-card" data-app="auditoria">
+      <div class="module-card-header">
+        <div class="module-card-title"><span>📜</span><span>{{ app.name }}</span></div>
+        <span class="module-badge is-warning">{{ kpi_eventos_no_atendidos|default:"0" }}</span>
+      </div>
+      <div class="module-stats">
+        <span class="module-stat"><span class="stat-dot info"></span>{{ kpi_auditoria_hoy|default:"0" }} registros hoy</span>
+        <span class="module-stat"><span class="stat-dot danger"></span>{{ kpi_eventos_no_atendidos|default:"0" }} eventos sin atender</span>
+      </div>
+      <a href="{{ app.app_url }}" class="module-btn module-btn-primary">Ir a {{ app.name }}</a>
+    </div>
+    {% endif %}
+
+    {% if app.app_label == 'alertas' %}
+    <div class="module-card" data-app="alertas">
+      <div class="module-card-header">
+        <div class="module-card-title"><span>🔔</span><span>{{ app.name }}</span></div>
+        <span class="module-badge is-danger">{{ kpi_alertas_no_resueltas|default:"0" }}</span>
+      </div>
+      <div class="module-stats">
+        <span class="module-stat"><span class="stat-dot danger"></span>{{ kpi_alertas_no_resueltas|default:"0" }} sin resolver</span>
+        <span class="module-stat"><span class="stat-dot warning"></span>{{ kpi_en_mantenimiento|default:"0" }} equipos en mantenimiento</span>
+      </div>
+      <a href="{{ app.app_url }}" class="module-btn module-btn-primary">Ir a {{ app.name }}</a>
+    </div>
+    {% endif %}
+
+    {% if app.app_label == 'autenticacion' %}
+    <div class="module-card" data-app="autenticacion">
+      <div class="module-card-header">
+        <div class="module-card-title"><span>🔐</span><span>Autenticación Biométrica</span></div>
+        {% if kpi_intentos_fallidos %}
+        <span class="module-badge is-warning">{{ kpi_intentos_fallidos|default:"0" }}</span>
+        {% else %}
+        <span class="biometric-tag"><span class="tag-dot"></span>Operativo</span>
+        {% endif %}
+      </div>
+      <div class="module-stats">
+        <span class="module-stat"><span class="stat-dot active"></span>{{ kpi_sesiones_activas|default:"0" }} sesiones activas</span>
+        <span class="module-stat"><span class="stat-dot warning"></span>{{ kpi_intentos_fallidos|default:"0" }} intentos fallidos</span>
+      </div>
+      <a href="{{ app.app_url }}" class="module-btn module-btn-primary">Ir a Autenticación</a>
+    </div>
+    {% endif %}
+    {% endfor %}
+
+    {% if app_list and not user.is_anonymous %}
+    <div class="module-card" data-app="recent-actions">
+      <div class="module-card-header">
+        <div class="module-card-title"><span>🕐</span><span>Acciones Recientes</span></div>
+      </div>
+      {% load log %}
+      {% get_admin_log 8 as admin_log %}
+      {% if not admin_log %}
+      <p style="color:#9ca3af; font-size:12px; padding:10px 0;">{% translate 'None available' %}</p>
+      {% else %}
+      <ul class="recent-actions-list">
+        {% for entry in admin_log %}
+        <li>
+          <span class="action-label
+            {% if entry.is_addition %}added{% endif %}
+            {% if entry.is_change %}changed{% endif %}
+            {% if entry.is_deletion %}deleted{% endif %}
+          ">
+            {% if entry.is_addition %}{% translate 'ADD' %}{% endif %}
+            {% if entry.is_change %}{% translate 'CHG' %}{% endif %}
+            {% if entry.is_deletion %}{% translate 'DEL' %}{% endif %}
+          </span>
+          {% if entry.is_deletion or not entry.get_admin_url %}
+            {{ entry.object_repr }}
+          {% else %}
+            <a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+          {% endif %}
+          <span style="color:#9ca3af; font-size:10px; margin-left:4px;">{{ entry.content_type }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endif %}
+
+  </div>
+
+</div>{# /.dashboard-grid #}
+
+</div>{# /#content-main #}
+{% endblock %}
+
+{% block extrabody %}
+<script>
+(function () {
+  var input = document.getElementById("global-search-input");
+  var dropdown = document.getElementById("global-search-dropdown");
+  if (!input || !dropdown) return;
+
+  var timer = null;
+  var ultimoRequest = 0;
+
+  function escapar(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+    });
+  }
+
+  function cerrar() {
+    dropdown.classList.remove("is-open");
+    dropdown.innerHTML = "";
+  }
+
+  function buscar() {
+    var q = input.value.trim();
+    if (q.length < 2) { cerrar(); return; }
+    var reqId = ++ultimoRequest;
+    fetch("/api/dashboard/buscar/?q=" + encodeURIComponent(q), {
+      headers: {"X-Requested-With": "XMLHttpRequest"}
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (reqId !== ultimoRequest) return;
+        var res = data.resultados || [];
+        dropdown.innerHTML = "";
+        if (!res.length) {
+          var e = document.createElement("div");
+          e.className = "gs-empty";
+          e.textContent = 'Sin coincidencias para "' + q + '"';
+          dropdown.appendChild(e);
+        } else {
+          var grupoActual = null;
+          res.forEach(function (item) {
+            if (item.categoria && item.categoria !== grupoActual) {
+              grupoActual = item.categoria;
+              var g = document.createElement("div");
+              g.className = "gs-group";
+              g.textContent = grupoActual;
+              dropdown.appendChild(g);
+            }
+            var a = document.createElement("a");
+            a.className = "gs-item";
+            a.href = item.url;
+            var sello = document.createElement("span");
+            sello.className = "gs-sello " + (item.categoria === "Personal" ? "persona" : "equipo");
+            sello.textContent = item.tipo || item.categoria;
+            var t = document.createElement("span");
+            t.className = "gs-title";
+            t.textContent = item.titulo;
+            var d = document.createElement("span");
+            d.className = "gs-detail";
+            d.textContent = item.detalle;
+            a.appendChild(sello);
+            a.appendChild(t);
+            a.appendChild(d);
+            dropdown.appendChild(a);
+          });
+        }
+        dropdown.classList.add("is-open");
+      })
+      .catch(function () { cerrar(); });
+  }
+
+  input.addEventListener("input", function () {
+    clearTimeout(timer);
+    timer = setTimeout(buscar, 220);
+  });
+  input.addEventListener("focus", function () {
+    if (input.value.trim().length >= 2) buscar();
+  });
+  document.addEventListener("click", function (e) {
+    if (!dropdown.contains(e.target) && e.target !== input) cerrar();
+  });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") cerrar();
+  });
+})();
+</script>
+{% endblock %}

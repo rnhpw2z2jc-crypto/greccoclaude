@@ -31,3 +31,12 @@ class SesionActivaAuthentication(BaseAuthentication):
             raise AuthenticationFailed(str(exc)) from exc
 
         return (personal, token)
+
+    def authenticate_header(self, request) -> str:
+        """Esquema de autenticación para DRF.
+
+        Sin este método DRF responde 403 en lugar de 401 cuando la petición
+        no está autenticada, y el cliente (axios) no detecta la sesión
+        expirada para devuelve al usuario a la pantalla de credenciales.
+        """
+        return 'Token realm="SIGARM"'

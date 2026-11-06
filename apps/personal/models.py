@@ -1,5 +1,5 @@
 """
-Modelos de dominio para la gestión de Personal Policial del Batallón GRECCO.
+Modelos de dominio para la gestión de Personal Policial de la Sección OPERADORES ESPECIALES.
 
 Se modela una jerarquía simple: Categoria (agrupación funcional/jerárquica)
 y Grado (rango específico dentro de una categoría), asociados al efectivo (Personal).
@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from django.db import models
 from django.core.validators import RegexValidator
+from django.utils import timezone
 
 
 class Categoria(models.Model):
     """
     Representa la categoría funcional del efectivo policial
-    (Ej: Oficial, Sub Oficial, Especialista GRECCO).
+    (Ej: Oficial, Sub Oficial, Especialista).
     """
 
     nombre: str = models.CharField(
@@ -59,12 +60,13 @@ class Grado(models.Model):
         ordering = ["categoria", "orden_jerarquico"]
 
     def __str__(self) -> str:
-        return f"{self.nombre} ({self.categoria.nombre})"
+        # Solo el nombre del grado (la categoría se muestra aparte en `Categoría`).
+        return self.nombre
 
 
 class Personal(models.Model):
     """
-    Representa a un efectivo policial perteneciente al Batallón GRECCO,
+    Representa a un efectivo policial perteneciente a la Sección OPERADORES ESPECIALES,
     sujeto de asignación de armamento y equipamiento táctico.
     """
 
@@ -122,6 +124,23 @@ class Personal(models.Model):
         ),
     )
 
+    password: str = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        help_text=(
+            "Contraseña de acceso al sistema, almacenada hasheada "
+            "con el hasher de contraseñas de Django."
+        ),
+    )
+
+    telefono: str = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        help_text="Teléfono/Celular del efectivo.",
+    )
+
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
@@ -137,8 +156,20 @@ class Personal(models.Model):
 
     def __str__(self) -> str:
         return f"{self.grado} {self.apellidos}, {self.nombres} (CIP: {self.cip})"
+
+    # ── Compatibilidad con DRF (SesionActivaAuthentication) ──
+    # El modelo `Personal` actúa como `request.user` en las vistas DRF.
+    # `IsAuthenticated` requiere estas dos propiedades; sin ellas toda la
+    # API autenticada devuelve 500.
+    @property
+    def is_authenticated(self) -> bool:
+        return True
+
+    @property
+    def is_anonymous(self) -> bool:
+        return False
     
-    # ⚖️ CAMPOS NUEVOS PARA EL CONTROL DE LAS 72 HORAS
+    # ⚖️ CAMPOS PARA EL CONTROL DE REGULARIZACIÓN (7 DÍAS)
     tiene_novedad_pendiente = models.BooleanField(
         default=False, 
         verbose_name="¿Tiene Novedad/Faltante?"
@@ -146,7 +177,7 @@ class Personal(models.Model):
     fecha_inicio_novedad = models.DateTimeField(
         null=True, 
         blank=True, 
-        verbose_name="Inicio de Notificación (72h)"
+        verbose_name="Inicio de Notificación (7 días)"
     )
 
     # 👥 CONTROL DE TURNOS Y GRUPOS DE SERVICIO
@@ -161,3 +192,190 @@ class Personal(models.Model):
         default='ALFA',
         verbose_name="Grupo de Servicio"
     )
+
+
+# ======================================================================
+# ACTA DE COMPROMISO DE REGULARIZACIÓN
+# ======================================================================
+class ActaCompromiso(models.Model):
+    """
+    Acta de compromiso de regularización: documento digital, con firma, por el
+    que los efectivos se comprometen a regularizar los equipos faltantes o
+    pendientes de devolución dentro de un plazo (7 días por defecto).
+
+    El acta existe en dos formatos al mismo tiempo: en el documento físico que
+    firman los efectivos y en la base de datos del sistema (esta tabla), de modo
+    que el respaldo digital no se pierde aunque el papel se archive o se extravíe.
+    """
+
+    class Estado(models.TextChoices):
+        EMITIDA = "EMITIDA", "Emitida"
+        CERRADA = "CERRADA", "Cerrada (firmada por todos)"
+
+    codigo = models.CharField(
+        max_length=40,
+        unique=True,
+        help_text="Correlativo del acta, Ej: ACTA-2026-0007.",
+    )
+    fecha_emision = models.DateTimeField(
+        default=timezone.now,
+        help_text="Momento en que se generó el acta desde el sistema.",
+    )
+    plazo_dias = models.PositiveSmallIntegerField(
+        default=7,
+        help_text="Días otorgados para regularizar desde la emisión.",
+    )
+    fecha_limite = models.DateField(
+        help_text="Fecha límite de compromiso (emisión + plazo_dias).",
+    )
+    lugar = models.CharField(
+        max_length=150,
+        blank=True,
+        default="Lima",
+        help_text="Lugar de emisión del acta.",
+    )
+    motivo = models.TextField(
+        blank=True,
+        default="",
+        help_text="Cabecera / motivo global de la convocatoria.",
+    )
+    estado = models.CharField(
+        max_length=12,
+        choices=Estado.choices,
+        default=Estado.EMITIDA,
+    )
+    generado_por = models.ForeignKey(
+        "Personal",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="actas_compromiso_generadas",
+        help_text="Usuario que emitió el acta desde el sistema (auditoría).",
+    )
+    encargado = models.ForeignKey(
+        "Personal",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="actas_compromiso_encargadas",
+        help_text=(
+            "Encargado que constata la falta y concede el plazo. Es quien "
+            "figura como 'Emitida por' en el acta y quien la suscribe."
+        ),
+    )
+    encargado_texto = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Identificación del encargado congelada al emitir el acta.",
+    )
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_cierre = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Se llena cuando todos los participantes firman.",
+    )
+
+    class Meta:
+        verbose_name = "Acta de Compromiso"
+        verbose_name_plural = "Actas de Compromiso"
+        ordering = ["-fecha_emision"]
+        indexes = [
+            models.Index(fields=["-fecha_emision"]),
+            models.Index(fields=["estado"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.codigo} ({self.fecha_emision:%Y-%m-%d})"
+
+    @property
+    def total_participantes(self) -> int:
+        return self.participantes.count()
+
+    @property
+    def total_firmados(self) -> int:
+        return self.participantes.filter(firmado=True).count()
+
+    @property
+    def todos_firmaron(self) -> bool:
+        return self.total_participantes > 0 and self.total_firmados == self.total_participantes
+
+
+class ActaCompromisoParticipante(models.Model):
+    """
+    Cada efectivo obligado a firmar el acta, con el detalle de lo que debe
+    regularizar al momento de la emisión.
+
+    Se guardan snapshots (copias congeladas) de los datos y de los equipos
+    porque el acta es un documento histórico: si el efectivo regulariza
+    después, el acta debe seguir mostrando lo que se exigió en su momento.
+    """
+
+    acta = models.ForeignKey(
+        ActaCompromiso,
+        on_delete=models.CASCADE,
+        related_name="participantes",
+    )
+    personal = models.ForeignKey(
+        Personal,
+        on_delete=models.PROTECT,
+        related_name="participaciones_acta",
+    )
+
+    # ── Snapshot de identidad (congelado al emitir el acta) ──
+    grado = models.CharField(max_length=60, blank=True, default="")
+    cip = models.CharField(max_length=20, blank=True, default="")
+    dni = models.CharField(max_length=20, blank=True, default="")
+    nombres = models.CharField(max_length=120, blank=True, default="")
+    apellidos = models.CharField(max_length=120, blank=True, default="")
+
+    # ── Compromiso (lo que debe) ──
+    tiene_novedad = models.BooleanField(
+        default=False,
+        help_text="Tiene faltante/accesorio pendiente de regularizar.",
+    )
+    motivo_novedad = models.TextField(
+        blank=True,
+        default="",
+        help_text="Observación del faltante, congelada al emitir el acta.",
+    )
+    equipos = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Snapshot de equipos: lista de {tipo, modelo, serie, "
+            "afectacion_id, dias_pendientes}."
+        ),
+    )
+    dias_pendientes_max = models.PositiveIntegerField(
+        default=0,
+        help_text="Días que lleva sin devolución el equipo más antiguo.",
+    )
+
+    # ── Firma ──
+    firmado = models.BooleanField(default=False)
+    firmado_en = models.DateTimeField(null=True, blank=True)
+    firmado_por = models.ForeignKey(
+        "Personal",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="firmas_acta_registradas",
+        help_text="Oficial que registró la firma en el sistema.",
+    )
+    observacion_firma = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Participante de Acta de Compromiso"
+        verbose_name_plural = "Participantes de Acta de Compromiso"
+        ordering = ["apellidos", "nombres"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["acta", "personal"],
+                name="uq_participante_por_acta_y_personal",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        marca = "✓" if self.firmado else "✗"
+        return f"{marca} {self.cip} {self.apellidos}, {self.nombres}"

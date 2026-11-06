@@ -1,21 +1,27 @@
 """
 Punto de entrada de Celery para SIGARM.
 
-Descubre automáticamente las tareas (`tasks.py`) de cada app en `INSTALLED_APPS`
-(ej. `apps/alertas/tasks.py` de la FASE 4) y las ejecuta según el
-`CELERY_BEAT_SCHEDULE` definido en `settings/base.py`.
+Registra las tareas (`tasks.py`) de cada app: los módulos de tareas se
+importan explícitamente para garantizar que cada `@shared_task` quede
+registrado en la instancia `app` (además de `autodiscover_tasks()` como
+redundancia para futuras apps).
 """
 
 from __future__ import annotations
 
 import os
 
+import django
 from celery import Celery
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
+django.setup()
 
 app = Celery("sigarm")
 app.config_from_object("django.conf:settings", namespace="CELERY")
+
+import apps.alertas.tasks  # noqa: E402,F401  (registra @shared_task en `app`)
+import apps.operaciones.tasks  # noqa: E402,F401
 app.autodiscover_tasks()
 
 
@@ -23,14 +29,3 @@ app.autodiscover_tasks()
 def debug_task(self) -> None:
     """Tarea de diagnóstico para verificar que el worker Celery está operativo."""
     print(f"Request: {self.request!r}")
-    
-"""
-Asegura que Celery se cargue junto con Django al iniciar el proyecto,
-para que las tareas definidas con @shared_task en cada app sean reconocidas.
-"""
-
-from __future__ import annotations
-
-from .celery import app as celery_app
-
-__all__ = ("celery_app",)

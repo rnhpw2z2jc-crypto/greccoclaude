@@ -1,8 +1,12 @@
-from django.db import models
+"""
+Modelos de dominio para la aplicación `alertas`.
 
-class Alerta(models.Model):
-    mensaje = models.CharField(max_length=255)
-    creado_en = models.DateTimeField(auto_now_add=True)
+Re-exporta el modelo `Alerta` definido en `apps.auditoria.models` para
+mantener compatibilidad con imports existentes en vistas y serializers.
+"""
 
-    def __str__(self):
-        return self.mensaje
+from __future__ import annotations
+
+from apps.auditoria.models import Alerta
+
+__all__ = ["Alerta"]

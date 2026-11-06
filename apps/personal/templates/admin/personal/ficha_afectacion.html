@@ -2,208 +2,117 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Acta de Afectación de Equipamiento — GRECCO</title>
+    <title>Sistema de Gestión de Armas PNP 2026</title>
     <style>
-        @page {
-            size: A4;
-            margin: 20mm 20mm 20mm 20mm;
+        @page { size: A4; margin: 14mm 14mm 14mm 14mm; }
+        @media print { @page { size: A4; margin: 12mm 12mm 12mm 12mm; } }
+        body { font-family: 'Arial', 'Helvetica', sans-serif; color: #111; line-height: 1.45; font-size: 10pt; background: #fff; }
+        @media print { body { font-size: 9pt; line-height: 1.35; } }
+        .title { text-align: center; font-size: 12.5pt; text-decoration: underline; margin: 18px 0 22px 0; font-weight: bold; text-transform: uppercase; }
+        @media print { .title { font-size: 11pt; margin: 12px 0 14px 0; } }
+        .seccion { margin-bottom: 16px; }
+        @media print { .seccion { margin-bottom: 10px; } }
+        .seccion-titulo { font-weight: bold; text-transform: uppercase; font-size: 10.5pt; border-bottom: 1px solid #111; padding-bottom: 2px; margin-bottom: 8px; }
+        .seccion-titulo { margin-top: 16px; }
+        @media print { .seccion-titulo { font-size: 9.5pt; margin-bottom: 5px; } }
+        .tabla-datos { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+        .tabla-datos td { padding: 4px 0; vertical-align: top; }
+        .tabla-datos .label { font-weight: bold; color: #333; width: 28%; }
+        .tabla-equipos { width: 100%; border: 1px solid #111; border-collapse: collapse; margin-top: 8px; margin-bottom: 12px; }
+        .tabla-equipos th, .tabla-equipos td { border: 1px solid #111; padding: 7px 7px; text-align: left; font-size: 9.5pt; }
+        @media print { .tabla-equipos th, .tabla-equipos td { padding: 5px 5px; font-size: 9pt; } }
+        .tabla-equipos th { background: #f5f5f5; font-weight: bold; text-transform: uppercase; font-size: 9pt; }
+        .obs-caja { border: 1px solid #111; padding: 8px; min-height: 28px; margin-top: 4px; background: #fafafa; font-size: 9.5pt; }
+        .barra-acciones { position: fixed; top: 8px; right: 8px; z-index: 9999; display: flex; flex-direction: column; gap: 6px; }
+        .btn-accion { background: #0d47a1; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 12px; font-weight: bold; cursor: pointer; text-decoration: none; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+        .btn-accion:hover { background: #1565c0; }
+        @media print { .barra-acciones { display: none !important; } }
+        @media print {
+            .tabla-equipos { width: 96%; margin: 8px auto 12px auto; }
+            .obs-caja, .seccion, .tabla-datos, .title, .footer-firmas, .header-top { overflow: hidden; }
         }
-        body {
-            font-family: 'Arial', 'Helvetica', sans-serif;
-            color: #111111;
-            line-height: 1.6;
-            font-size: 10.5pt;
-            background-color: #ffffff;
-        }
-        .header-table {
-            width: 100%;
-            border: none;
-            margin-bottom: 30px;
-        }
-        .header-text {
-            font-weight: bold;
-            text-transform: uppercase;
-            font-size: 10pt;
-            letter-spacing: 0.5px;
-            line-height: 1.4;
-            text-align: center;
-        }
-        .title {
-            text-align: center;
-            font-size: 13pt;
-            text-decoration: underline;
-            margin-bottom: 30px;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-        .seccion {
-            margin-bottom: 25px;
-        }
-        .seccion-titulo {
-            font-weight: bold;
-            text-transform: uppercase;
-            font-size: 11pt;
-            border-bottom: 1px solid #111;
-            padding-bottom: 3px;
-            margin-bottom: 12px;
-        }
-        .tabla-datos {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 15px;
-        }
-        .tabla-datos td {
-            padding: 6px 0;
-            vertical-align: top;
-        }
-        .tabla-datos .label {
-            font-weight: bold;
-            color: #333333;
-            width: 30%;
-        }
-        .tabla-equipos {
-            width: 100%;
-            border: 1px solid #111111;
-            border-collapse: collapse;
-            margin-top: 10px;
-            margin-bottom: 20px;
-        }
-        .tabla-equipos th, .tabla-equipos td {
-            border: 1px solid #111111;
-            padding: 10px 8px;
-            text-align: left;
-            font-size: 10pt;
-        }
-        .tabla-equipos th {
-            background-color: #f5f5f5;
-            font-weight: bold;
-            text-transform: uppercase;
-            font-size: 9.5pt;
-        }
-        .footer-firmas {
-            margin-top: 70px;
-            width: 100%;
-            page-break-inside: avoid;
-        }
-        .contenedor-firmas {
-            display: table;
-            width: 100%;
-        }
-        .columna-firma {
-            display: table-cell;
-            width: 50%;
-            text-align: center;
-            vertical-align: bottom;
-        }
-        .linea-firma {
-            border-top: 1px solid #111111;
-            width: 75%;
-            margin: 0 auto 12px auto;
-        }
-        .metadatos {
-            text-align: right;
-            font-size: 8pt;
-            color: #666666;
-            margin-top: 50px;
+
+        /* === FIRMAS OFICIALES PNP === */
+        .footer-firmas { margin-top: 90px; width: 100%; page-break-inside: avoid; }
+        @media print { .footer-firmas { margin-top: 70px; } }
+        .contenedor-firmas { width: 100%; border-collapse: collapse; }
+        .contenedor-firmas td { width: 50%; text-align: center; vertical-align: top; }
+        .linea-firma-oficial { border-bottom: 2px solid #000; width: 200px; margin: 0 auto 8px auto; }
+        .linea-firma-tabla { width: 200px; margin: 0 auto 8px auto; }
+        .linea-firma-tabla td { border-bottom: 2px solid #000; height: 2px; padding: 0; }
+        .datos-efectivo p { margin: 2px 0; text-align: center; }
+        .cip-linea { font-weight: bold; font-size: 9.5pt; }
+        .nombre-linea { font-weight: bold; font-size: 9.5pt; }
+        .grado-linea { font-weight: bold; font-size: 9pt; }
+        .cargo-linea { font-weight: bold; font-size: 8.5pt; text-transform: uppercase; }
+
+        /* === AJUSTES ESPECÍFICOS DE IMPRESIÓN (1 sola hoja) === */
+        @media print {
+            .header-top td { font-size: 7.5pt !important; }
+            .header-top img { height: 24px !important; }
+            .seccion p { font-size: 8.5pt !important; line-height: 1.3 !important; }
+            .seccion .tabla-datos td { font-size: 9pt; }
+            .obs-caja { min-height: 14px !important; padding: 5px !important; font-size: 8.5pt !important; }
+            p { page-break-inside: avoid; }
+            br { page-break-after: avoid; }
         }
     </style>
 </head>
 <body>
 
-    <table class="header-table">
+    {% if afectacion_id %}
+    <div class="barra-acciones">
+        <a class="btn-accion" href="/admin/afectaciones/afectacion/acta-pdf-descargar/{{ afectacion_id }}/">Descargar PDF (1 hoja)</a>
+        <button type="button" class="btn-accion" onclick="window.print()">Imprimir / Guardar PDF</button>
+    </div>
+    {% endif %}
+
+    <table class="header-top" cellpadding="0" cellspacing="0">
         <tr>
-            <td style="width: 80%; vertical-align: middle; padding-left: 10%;">
-                <div class="header-text">
-                    POLICÍA NACIONAL DEL PERÚ<br>
-                    DIRECCIÓN DE OPERACIONES ESPECIALES (DIROESP)<br>
-                    BATALLÓN DELTA - OPERADORES ESPECIALES<br>
-                    <span style="font-size: 8.5pt; font-weight: normal; font-style: italic;">"Año de la Consolidación de la Seguridad Ciudadana"</span>
-                </div>
-            </td>
-            <td style="width: 20%; text-align: right; vertical-align: top;">
-                {% if qr_url %}
-                    <img src="{{ qr_url }}" alt="QR GRECCO" style="width: 85px; height: 85px; border: 1px solid #ccc; padding: 2px;">
-                    <div style="font-size: 6.5pt; color: #555; text-align: center; width: 90px; margin-top: 2px;">VERIFICACIÓN SAM</div>
-                {% endif %}
+            <td style="width: 50%; font-size: 8pt; color: #555;">Hora de emisión: {% now "H:i" %} — {% now "d/m/Y" %}</td>
+            <td style="width: 50%; text-align: right;">
+                {% if codigo_barras %}<img src="{{ codigo_barras }}" style="width: 174px; height: 30px;">{% endif %}
             </td>
         </tr>
     </table>
 
-    <div class="title">
-        ACTA DE AFECTACIÓN Y CONTROL DE DOTACIÓN N° {{ id_acta|stringformat:"05d" }}-2026-GRECCO
-    </div>
+    <div class="title">ACTA DE AFECTACIÓN TEMPORAL PARA EL SERVICIO N° {{ id_acta|stringformat:"05d" }}-2026</div>
 
     <div class="seccion">
-        <p style="text-align: justify; margin: 0;">
-            En la sede de la Base DIROESP, siendo las horas del día {% now "d" %} de {% now "F" %} del año 2026, en la Oficina del Servicio de Armamento y Munición (SAM), se hace constar de manera detallada el equipamiento policial que el efectivo abajo firmante mantiene <strong>BAJO SU CARGO Y RESPONSABILIDAD OPERATIVA</strong>, conforme al siguiente inventario unificado:
-        </p>
+        <p style="text-align: justify; margin: 0;">En la sede de la Base DIROESP, siendo las horas del día {% now "d" %} de {% now "F" %} del año 2026, en la Oficina del Servicio de Armamento y Munición (SAM), se hace constar de manera detallada el equipamiento policial que el efectivo abajo firmante mantiene <strong>BAJO SU CARGO Y RESPONSABILIDAD OPERATIVA</strong>, conforme al siguiente inventario unificado:</p>
     </div>
 
     <div class="seccion">
         <div class="seccion-titulo">1. Datos del Personal Policial Afectado</div>
         <table class="tabla-datos">
-            <tr>
-                <td class="label">Grado Policial:</td>
-                <td>{{ personal.grado|cut:"(SUB OFICIAL)"|cut:"(OFICIAL)" }} PNP</td>
-            </tr>
-            <tr>
-                <td class="label">Apellidos y Nombres:</td>
-                <td>{{ personal.apellidos }}, {{ personal.nombres }}</td>
-            </tr>
-            <tr>
-                <td class="label">CIP / DNI:</td>
-                <td>CIP N° {{ personal.cip }} / DNI N° {{ personal.dni }}</td>
-            </tr>
+            <tr><td class="label">Grado Policial:</td><td>{{ personal.grado }} PNP</td></tr>
+            <tr><td class="label">Apellidos y Nombres:</td><td>{{ personal.apellidos }}, {{ personal.nombres }}</td></tr>
+            <tr><td class="label">CIP / DNI:</td><td>CIP N° {{ personal.cip }} / DNI N° {{ personal.dni }}</td></tr>
         </table>
     </div>
 
     <div class="seccion">
         <div class="seccion-titulo">2. Autorizado / Entregado Por</div>
         <table class="tabla-datos">
-            <tr>
-                <td class="label">Efectivo SAM DIROESP:</td>
-                <td>
-                    {% if autorizado_por.last_name %}
-                        {{ autorizado_por.first_name }} {{ autorizado_por.last_name }}
-                    {% else %}
-                        {{ autorizado_por.username|upper }}
-                    {% endif %}
-                </td>
-            </tr>
-            <tr>
-                <td class="label">Identificación:</td>
-                <td>SAM - DIROESP (ADMINISTRADOR)</td>
-            </tr>
+            <tr><td class="label">Jefe que Autoriza:</td><td>{% if jefe_autorizador %}{{ jefe_autorizador.grado }} PNP {{ jefe_autorizador.apellidos }}, {{ jefe_autorizador.nombres }} — CIP {{ jefe_autorizador.cip }}{% else %}SIN ESPECIFICAR{% endif %}</td></tr>
+            <tr><td class="label">Encargado:</td><td>{% if firmante %}{{ firmante.grado }} PNP {{ firmante.apellidos }}, {{ firmante.nombres }} — CIP {{ firmante.cip }}{% else %}NO DECLARADO{% endif %}</td></tr>
         </table>
     </div>
 
     <div class="seccion">
-        <div class="seccion-titulo">3. Inventario Compilado de Material Afecto (Fusil, Casco, Accesorios)</div>
+        <div class="seccion-titulo">3. Inventario Compilado de Material Afecto</div>
         <table class="tabla-equipos">
-            <thead>
-                <tr>
-                    <th style="width: 25%;">Clase de Equipo</th>
-                    <th style="width: 35%;">Modelo / Descripción</th>
-                    <th style="width: 25%;">N° Serie / Código Lote</th>
-                    <th style="width: 15%; text-align: center;">Fecha Asig.</th>
-                </tr>
-            </thead>
+            <thead><tr><th style="width: 22%;">Clase de Equipo</th><th style="width: 40%;">Marca / Modelo</th><th style="width: 23%;">N° Serie / Código Lote</th><th style="width: 15%; text-align: center;">Fecha Asig.</th></tr></thead>
             <tbody>
                 {% for item in afectaciones %}
                 <tr>
                     <td>{{ item.equipamiento.tipo.nombre|upper }}</td>
-                    <td>{{ item.equipamiento.modelo }}</td>
-                    <td style="font-weight: bold; letter-spacing: 0.3px;">
-                        {{ item.equipamiento.numero_serie|default:item.equipamiento.lote_codigo|default:"S/N" }}
-                    </td>
+                    <td>{% if item.equipamiento.marca %}<strong>{{ item.equipamiento.marca|upper }}</strong> {{ item.equipamiento.modelo }}{% else %}{{ item.equipamiento.modelo }}{% endif %}</td>
+                    <td style="font-weight: bold;">{{ item.equipamiento.numero_serie|default:item.equipamiento.lote_codigo|default:"S/N" }}</td>
                     <td style="text-align: center;">{{ item.fecha_afectacion|date:"d/m/Y" }}</td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="4" style="text-align: center; color: #d32f2f; font-weight: bold;">
-                        ⚠️ ADVERTENCIA: No se registran equipos activos para este efectivo.
-                    </td>
-                </tr>
+                <tr><td colspan="4" style="text-align: center; color: #d32f2f; font-weight: bold;">ADVERTENCIA: No se registran equipos activos para este efectivo.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -211,46 +120,54 @@
 
     <div class="seccion">
         <div class="seccion-titulo">4. Observaciones Generales</div>
-        <p style="border: 1px solid #111111; padding: 12px; min-height: 35px; margin-top: 5px; background-color: #fafafa; font-size: 10pt;">
-            {{ observaciones_generales|default:"EL MATERIAL SE ENCUENTRA OPERATIVO Y EN BUEN ESTADO DE CONSERVACIÓN." }}
-        </p>
+        <p class="obs-caja">{{ observaciones_generales|default:"EL MATERIAL SE ENCUENTRA OPERATIVO Y EN BUEN ESTADO DE CONSERVACIÓN." }}</p>
     </div>
 
+    <!-- CLÁUSULA NORMATIVA -->
     <div class="seccion">
-        <p style="text-align: justify; font-size: 8.5pt; font-style: italic; color: #444444; margin: 0;">
-            IMPORTANTE: El efectivo policial asume el compromiso de custodiar, mantener y dar el uso estrictamente reglamentario al material asignado, quedando prohibida su transferencia o préstamo a terceros bajo sanción disciplinaria según la Ley N° 30714.
+        <p style="text-align: justify; font-size: 8.5pt; font-style: italic; color: #333; margin: 0; line-height: 1.4; border-top: 1px solid #999; padding-top: 8px;">
+            <strong>DECLARACIÓN DE COMPROMISO Y CUSTODIA:</strong> El efectivo policial receptor se compromete a mantener la integridad, operatividad y buen uso del equipamiento táctico asignado en afectación temporal, asumiendo la responsabilidad física y legal de su custodia. En cumplimiento con la Directiva N° 04-09-2018-DIRGEN-PNP/DIVLOG-B (RD N° 192-2018-DIRGEN/DIRCOAS-PNP) y la Ley N° 30714 (Régimen Disciplinario de la PNP), queda prohibido el uso no autorizado, ceder o modificar el equipo de propiedad del Estado.
+        </p>
+        <p style="text-align: justify; font-size: 8.5pt; font-style: italic; color: #333; margin: 10px 0 0 0; line-height: 1.4;">
+            <strong>NOTA IMPORTANTE:</strong> De igual forma, el efectivo policial queda obligado a comunicar oportunamente cualquier salida de <strong>COMISIÓN</strong> o periodo de <strong>VACACIONES</strong>, a fin de que la Oficina SAM DIROPESP realice la verificación de la operatividad de todos sus equipos afectados.
         </p>
     </div>
 
-    <!-- Firmas Homologadas (ALINEACIÓN VERTICAL PERFECTA) -->
+    <!-- FIRMAS OFICIALES PNP -->
     <div class="footer-firmas">
-        <div class="contenedor-firmas" style="display: table; width: 100%; table-layout: fixed;">
-            
-            <!-- LADO IZQUIERDO: RECIBÍ CONFORME -->
-            <div class="columna-firma" style="display: table-cell; width: 50%; text-align: center; vertical-align: bottom; padding-bottom: 0;">
-                <div class="linea-firma" style="border-top: 1px solid #111111; width: 80%; margin: 0 auto 12px auto;"></div>
-                <span style="font-weight: bold; font-size: 10pt; display: block; margin-bottom: 2px;">RECIBÍ CONFORME</span>
-                <span style="font-size: 9.5pt; color: #222; display: block; min-height: 15px;">{{ personal.grado|cut:"(SUB OFICIAL)"|cut:"(OFICIAL)" }} PNP {{ personal.apellidos }}, {{ personal.nombres }}</span>
-                <span style="font-size: 9pt; color: #555; display: block;">CIP: {{ personal.cip }}</span>
-                <span style="font-size: 9pt; color: #555; display: block; visibility: hidden;">ESPACIO ALINEACIÓN</span> <!-- Fila invisible para cuadrar alturas -->
-            </div>
-            
-            <!-- LADO DERECHO: ENTREGUÉ CONFORME -->
-            <div class="columna-firma" style="display: table-cell; width: 50%; text-align: center; vertical-align: bottom; padding-bottom: 0;">
-                <div class="linea-firma" style="border-top: 1px solid #111111; width: 80%; margin: 0 auto 12px auto;"></div>
-                <span style="font-weight: bold; font-size: 10pt; display: block; margin-bottom: 2px;">ENTREGUÉ CONFORME</span>
-                <span style="font-size: 9.5pt; color: #222; display: block; min-height: 15px;">
-                    {% if autorizado_por.last_name and autorizado_por.username != 'admin' %}
-                        {{ autorizado_por.first_name }} {{ autorizado_por.last_name }}
-                    {% else %}
-                        ST3 PNP GUTIERREZ TRUJILLO, MAXIMO
-                    {% endif %}
-                </span>
-                <span style="font-size: 9pt; color: #555; display: block;">CIP: 31444673</span>
-                <span style="font-size: 9pt; color: #555; display: block;">SAM - DIROESP SECCION OPERADORES ESPECIALES</span>
-            </div>
+        <table class="contenedor-firmas">
+            <tr>
 
-        </div>
+            <!-- IZQUIERDO: RECIBIÓ CONFORME -->
+            <td class="bloque-firma-oficial">
+                <div class="firma-datos-contenedor">
+                    <table class="linea-firma-tabla" align="center"><tr><td>&nbsp;</td></tr></table>
+                    <div class="datos-efectivo">
+                        <p class="cip-linea">CIP: {{ personal.cip }}</p>
+                        <p class="nombre-linea">{{ personal.nombres }} {{ personal.apellidos|upper }}</p>
+                        <p class="grado-linea">{{ personal.grado }} PNP</p>
+                        <p class="cargo-linea">RECIBIÓ CONFORME</p>
+                    </div>
+                </div>
+            </td>
+
+            <!-- DERECHO: ENTREGÓ CONFORME (Encargado) -->
+            <td class="bloque-firma-oficial">
+                <div class="firma-datos-contenedor">
+                    <table class="linea-firma-tabla" align="center"><tr><td>&nbsp;</td></tr></table>
+                    <div class="datos-efectivo">
+                        {% if firmante %}
+                        <p class="cip-linea">CIP: {{ firmante.cip }}</p>
+                        <p class="nombre-linea">{{ firmante.nombres }} {{ firmante.apellidos|upper }}</p>
+                        <p class="grado-linea">{{ firmante.grado }} PNP</p>
+                        {% endif %}
+                        <p class="cargo-linea">ENTREGÓ CONFORME</p>
+                    </div>
+                </div>
+            </td>
+
+            </tr>
+        </table>
     </div>
 
 </body>

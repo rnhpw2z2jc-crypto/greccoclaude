@@ -1,0 +1,37 @@
+# ── Python ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ── Django ──────────────────────────────────────────────
+db.sqlite3
+db.sqlite3-journal
+/staticfiles/
+/media/
+/logs/
+*.log
+
+# ── Datos reales (información personal: NO subir) ───────
+/data/
+/static/
+
+# ── Frontend ────────────────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ── Variables de entorno y secretos ─────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Editores / sistema ──────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

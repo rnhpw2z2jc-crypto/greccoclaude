@@ -3,6 +3,7 @@ from apps.alertas.models import Alerta
 
 @admin.register(Alerta)
 class AlertaAdmin(admin.ModelAdmin):
-    list_display = ('mensaje', 'creado_en')
-    ordering = ('-creado_en',)
-    search_fields = ('mensaje',)
+    list_display = ("fecha_creacion", "tipo", "nivel", "mensaje", "personal", "resuelta")
+    list_filter = ("tipo", "nivel", "resuelta")
+    ordering = ("-fecha_creacion",)
+    search_fields = ("mensaje", "personal__cip")
