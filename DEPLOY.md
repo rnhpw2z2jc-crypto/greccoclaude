@@ -125,13 +125,16 @@ git push -u origin main
 
 1. Crea cuenta en <https://supabase.com> y un proyecto nuevo (región más cercana).
 2. Ve a **Project Settings → Database → Connection string → URI**.
-3. Copia la cadena con el *pooler* (puerto `6543`), con `?sslmode=require`.
-4. Guarda la contraseña de la base en un lugar seguro.
+3. Elige **Session pooler** (puerto `5432`) o **Direct connection**. Evita el
+   *transaction pooler* (puerto `6543`) para las migraciones: Django ejecuta
+   varias sentencias por transacción y ese modo puede fallar.
+4. Agrega `?sslmode=require` al final si no viene incluido.
+5. Guarda la contraseña de la base en un lugar seguro.
 
 Quedará así:
 
 ```
-postgres://postgres.PROYECTO:CLAVE@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require
+postgres://postgres.PROYECTO:CLAVE@aws-0-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
 ### Opción Neon
