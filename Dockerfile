@@ -27,9 +27,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 
-# collectstatic no necesita base de datos: usa settings de desarrollo para
-# evitar exigir DATABASE_URL durante el build de la imagen.
-RUN python manage.py collectstatic --noinput --settings=config.settings.development
+# collectstatic con los settings de PRODUCCIÓN para generar el manifiesto
+# (hashed filenames) que exige WhiteNoise. No se conecta a la base de datos:
+# las variables son solo para que `env()` pueda leerlas durante el build.
+RUN DJANGO_SECRET_KEY=build-only-secret-key-not-used-at-runtime \
+    DJANGO_ALLOWED_HOSTS=localhost \
+    DATABASE_URL=postgres://build:build@localhost:5432/build \
+    python manage.py collectstatic --noinput --settings=config.settings.production
 
 EXPOSE 8000
 
