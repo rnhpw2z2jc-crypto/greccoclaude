@@ -19,6 +19,7 @@ WORKDIR /app
 # Dependencias del sistema para psycopg2 / Pillow
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq-dev gcc \
+        libcairo2-dev pkg-config python3-dev \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
