@@ -18,6 +18,7 @@ db.sqlite3-journal
 # ── Datos reales (información personal: NO subir) ───────
 /data/
 /static/
+/respaldo_*.json
 
 # ── Frontend ────────────────────────────────────────────
 frontend/node_modules/
