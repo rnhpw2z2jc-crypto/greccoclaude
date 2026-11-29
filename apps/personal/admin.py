@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from datetime import timedelta
 
-from apps.personal.models import Personal
+from apps.personal.models import Personal, RetiroPersonal, RetiroPersonalItem
 from apps.personal.services import PersonalService
 from apps.afectaciones.models import Afectacion
 
@@ -180,3 +180,39 @@ class PersonalAdmin(admin.ModelAdmin):
             "qr_url": f"https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={url_verificacion}",
         }
         return render(request, "admin/personal/acta_devolucion.html", contexto)
+class RetiroPersonalItemInline(admin.TabularInline):
+    model = RetiroPersonalItem
+    extra = 0
+    can_delete = False
+    readonly_fields = (
+        "personal", "cip", "dni", "nombres", "apellidos", "grado", "categoria",
+        "estado_anterior", "estado_nuevo", "tenia_afectaciones", "tenia_novedad",
+        "observacion",
+    )
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RetiroPersonal)
+class RetiroPersonalAdmin(admin.ModelAdmin):
+    list_display = (
+        "id", "motivo_tipo", "documento_tipo", "documento_numero",
+        "documento_fecha", "unidad_destino", "registrado_por", "creado_en",
+    )
+    list_filter = ("motivo_tipo", "documento_tipo", "documento_fecha")
+    search_fields = ("motivo", "documento_numero", "documento_referencia", "items__cip", "items__apellidos")
+    date_hierarchy = "creado_en"
+    inlines = [RetiroPersonalItemInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

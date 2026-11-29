@@ -74,6 +74,7 @@ class Personal(models.Model):
         ACTIVO = "ACTIVO", "Activo"
         INACTIVO = "INACTIVO", "Inactivo"
         DISPONIBILIDAD = "DISPONIBILIDAD", "Disponibilidad"
+        RETIRADO = "RETIRADO", "Retirado (baja del sistema)"
 
     cip_validator = RegexValidator(
         regex=r"^\d{6,9}$",
@@ -379,3 +380,150 @@ class ActaCompromisoParticipante(models.Model):
     def __str__(self) -> str:
         marca = "✓" if self.firmado else "✗"
         return f"{marca} {self.cip} {self.apellidos}, {self.nombres}"
+
+
+# ======================================================================
+# BAJAS DE PERSONAL
+# ======================================================================
+class RetiroPersonal(models.Model):
+    """
+    Cabecera de una baja de personal (retiro del sistema).
+
+    Registra en un único documento el motivo por el que uno o varios
+    efectivos dejan de pertenecer al entorno del SAM DIROPESP (cambio de
+    unidad, pase, cese, jubilación, etc.), con el documento sustentatorio
+    que ordena la baja. El efectivo NO se elimina físicamente: pasa a
+    estado ``RETIRADO`` para conservar la trazabilidad de sus afectaciones,
+    servicios y actas históricas.
+    """
+
+    class MotivoBaja(models.TextChoices):
+        CAMBIO_UNIDAD = "CAMBIO_UNIDAD", "Cambio de unidad"
+        PASE = "PASE", "Pase a otra unidad"
+        CESE = "CESE", "Cese institucional"
+        JUBILACION = "JUBILACION", "Jubilación / Retiro"
+        FALLECIMIENTO = "FALLECIMIENTO", "Fallecimiento"
+        OTRO = "OTRO", "Otro motivo"
+
+    class TipoDocumento(models.TextChoices):
+        ACTA = "ACTA", "Acta"
+        RESOLUCION = "RESOLUCION", "Resolución"
+        ORDEN = "ORDEN", "Orden"
+        OFICIO = "OFICIO", "Oficio"
+        GUIA = "GUIA", "Guía de remisión"
+        OTRO = "OTRO", "Otro"
+
+    motivo_tipo = models.CharField(
+        max_length=20,
+        choices=MotivoBaja.choices,
+        default=MotivoBaja.CAMBIO_UNIDAD,
+        help_text="Causal por la que el efectivo deja el entorno.",
+    )
+    unidad_destino = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        help_text="Unidad o dependencia a la que pasa el efectivo (si aplica).",
+    )
+    documento_tipo = models.CharField(
+        max_length=20,
+        choices=TipoDocumento.choices,
+        default=TipoDocumento.ACTA,
+    )
+    documento_numero = models.CharField(
+        max_length=60,
+        help_text="Correlativo del documento que sustenta la baja.",
+    )
+    documento_fecha = models.DateField(
+        help_text="Fecha de emisión del documento sustentatorio.",
+    )
+    documento_referencia = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Carpeta, folio o enlace donde se archiva el documento.",
+    )
+    motivo = models.TextField(
+        help_text="Sustento de la baja: por qué el efectivo sale del sistema.",
+    )
+    observaciones = models.TextField(
+        blank=True,
+        default="",
+        help_text="Detalle adicional del retiro (opcional).",
+    )
+    registrado_por = models.ForeignKey(
+        "Personal",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="retiros_registrados",
+        help_text="Usuario que registró la baja en el sistema (auditoría).",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Baja de Personal"
+        verbose_name_plural = "Bajas de Personal"
+        ordering = ["-creado_en"]
+        indexes = [
+            models.Index(fields=["-creado_en"]),
+            models.Index(fields=["motivo_tipo"]),
+            models.Index(fields=["documento_numero"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_motivo_tipo_display()} - {self.documento_numero}"
+
+class RetiroPersonalItem(models.Model):
+    """
+    Efectivo incluido en una baja de personal, con snapshot de identidad.
+
+    Se guardan copias congeladas de los datos porque la baja es evidencia
+    histórica: si después el efectivo se reincorpora o cambia de grado, el
+    documento debe seguir mostrando cómo estaba al momento del retiro.
+    """
+
+    retiro = models.ForeignKey(
+        RetiroPersonal,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    personal = models.ForeignKey(
+        Personal,
+        on_delete=models.PROTECT,
+        related_name="retiros",
+    )
+
+    # ── Snapshot de identidad (congelado al registrar la baja) ──
+    cip = models.CharField(max_length=20, blank=True, default="")
+    dni = models.CharField(max_length=20, blank=True, default="")
+    nombres = models.CharField(max_length=120, blank=True, default="")
+    apellidos = models.CharField(max_length=120, blank=True, default="")
+    grado = models.CharField(max_length=80, blank=True, default="")
+    categoria = models.CharField(max_length=80, blank=True, default="")
+
+    estado_anterior = models.CharField(max_length=20, blank=True, default="")
+    estado_nuevo = models.CharField(max_length=20, blank=True, default="")
+    tenia_afectaciones = models.BooleanField(
+        default=False,
+        help_text="El efectivo tenía equipos afectados al momento de la baja.",
+    )
+    tenia_novedad = models.BooleanField(
+        default=False,
+        help_text="El efectivo tenía una novedad/faltante pendiente al retirarse.",
+    )
+    observacion = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Efectivo dado de baja"
+        verbose_name_plural = "Efectivos dados de baja"
+        ordering = ["apellidos", "nombres"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["retiro", "personal"],
+                name="uq_retiro_personal_unico",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.cip} {self.apellidos}, {self.nombres}"

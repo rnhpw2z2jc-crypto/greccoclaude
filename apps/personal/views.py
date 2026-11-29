@@ -17,7 +17,9 @@ from rest_framework.response import Response
 
 from apps.afectaciones.reportes import generar_pdf_acta_compromiso
 from apps.operaciones.serializers import RegistrarNovedadManualInputSerializer
-from apps.personal.models import Categoria, Grado, Personal
+from apps.personal.models import (
+    Categoria, Grado, Personal, RetiroPersonal,
+)
 from apps.personal.serializers import (
     ActualizarPersonalInputSerializer,
     ActaCompromisoInputSerializer,
@@ -26,12 +28,17 @@ from apps.personal.serializers import (
     GradoSerializer,
     PersonalSerializer,
     RegistrarPersonalInputSerializer,
+    RetiroPersonalInputSerializer,
+    RetiroPersonalSerializer,
 )
 from apps.personal.services import (
     ActualizarPersonalDTO,
     ActaCompromisoService,
     PersonalService,
     RegistroPersonalDTO,
+    RetiroPersonalDTO,
+    RetiroPersonalItemDTO,
+    RetiroPersonalService,
 )
 
 
@@ -73,7 +80,22 @@ class PersonalViewSet(viewsets.ReadOnlyModelViewSet):
     de negocio (unicidad CIP/DNI, coherencia grado-categoría).
     """
 
-    queryset = Personal.objects.select_related("categoria", "grado").order_by("apellidos", "id")
+    from django.db.models import Count, Q
+
+    queryset = (
+        Personal.objects.select_related("categoria", "grado")
+        .annotate(
+            _afectaciones_activas=Count(
+                "afectaciones", filter=Q(afectaciones__estado="ACTIVA"), distinct=True
+            ),
+            _equipo_en_servicio=Count(
+                "movimientos_equipo",
+                filter=Q(movimientos_equipo__estado_salida="EN_SERVICIO"),
+                distinct=True,
+            ),
+        )
+        .order_by("apellidos", "id")
+    )
     serializer_class = PersonalSerializer
     permission_classes = [PuedeOperar]
     filterset_fields = ["estado", "categoria", "grado"]
@@ -328,3 +350,68 @@ class PersonalViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"error": exc.messages}, status=400)
 
         return Response(status=204)
+
+
+class RetiroPersonalViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Bitácora de bajas de personal (retiro del sistema).
+
+    La creación se realiza por la acción custom ``registrar`` (POST) para
+    aplicar las reglas de negocio: bloqueo de equipos en custodia o en
+    servicio, sin duplicados y sin personal ya retirado.
+    """
+
+    from django.db.models import Count
+
+    queryset = (
+        RetiroPersonal.objects.select_related("registrado_por")
+        .prefetch_related("items")
+        .annotate(total_personas=Count("items"))
+        .order_by("-creado_en")
+    )
+    serializer_class = RetiroPersonalSerializer
+    permission_classes = [PuedeOperar]
+    filterset_fields = ["motivo_tipo", "documento_tipo"]
+    search_fields = [
+        "motivo",
+        "documento_numero",
+        "documento_referencia",
+        "items__cip",
+        "items__apellidos",
+        "items__nombres",
+        "unidad_destino",
+    ]
+
+    def create(self, request: Request) -> Response:
+        """POST /api/personal/retiros/ — registra una baja de personal."""
+        entrada = RetiroPersonalInputSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+
+        registrado_por = _personal_actual(request)
+        dto = RetiroPersonalDTO(
+            motivo_tipo=datos["motivo_tipo"],
+            unidad_destino=datos.get("unidad_destino", ""),
+            documento_tipo=datos["documento_tipo"],
+            documento_numero=datos["documento_numero"],
+            documento_fecha=datos["documento_fecha"],
+            documento_referencia=datos.get("documento_referencia", ""),
+            motivo=datos["motivo"],
+            observaciones=datos.get("observaciones", ""),
+            registrado_por_id=registrado_por.id if registrado_por else None,
+            items=tuple(
+                RetiroPersonalItemDTO(
+                    personal_id=it["personal_id"],
+                    observacion=it.get("observacion", ""),
+                )
+                for it in datos["items"]
+            ),
+        )
+
+        try:
+            retiro = RetiroPersonalService.registrar(dto)
+        except ValidationError as exc:
+            return Response({"error": exc.messages}, status=400)
+
+        retiro = self.get_queryset().get(pk=retiro.pk)
+        return Response(self.get_serializer(retiro).data, status=201)

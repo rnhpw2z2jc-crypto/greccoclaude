@@ -11,6 +11,12 @@
       >
         ＋ Registrar Efectivo
       </button>
+      <button
+        class="font-display uppercase tracking-widest text-sm font-bold bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600 hover:text-white rounded-lg px-5 py-2.5 transition"
+        @click="router.push('/personal/bajas')"
+      >
+        ⇅ Bajas
+      </button>
     </div>
 
     <div class="flex flex-wrap gap-3 items-center bg-tact-900/90 border border-tact-700 rounded-xl p-3">
@@ -31,6 +37,7 @@
         <option value="ACTIVO">ACTIVO</option>
         <option value="INACTIVO">INACTIVO</option>
         <option value="DISPONIBILIDAD">DISPONIBILIDAD</option>
+        <option value="RETIRADO">RETIRADO</option>
       </select>
       <div class="text-xs font-mono text-slate-500 px-2">{{ totalRegistros }} efectivos</div>
     </div>
@@ -72,6 +79,13 @@
                 @click="verAfectaciones(p)"
               >
                 Afectaciones
+              </button>
+              <button
+                v-if="p.estado !== 'RETIRADO'"
+                class="font-display uppercase tracking-widest text-[10px] font-bold bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600 hover:text-white rounded px-3 py-1.5 mr-2 transition"
+                @click="router.push(`/personal/bajas/nueva?personal=${p.id}`)"
+              >
+                Baja
               </button>
               <button
                 class="font-display uppercase tracking-widest text-[10px] font-bold bg-sky-600/20 border border-sky-500/40 text-sky-400 hover:bg-sky-600 hover:text-white rounded px-3 py-1.5 transition"

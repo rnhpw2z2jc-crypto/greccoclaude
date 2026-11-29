@@ -9,14 +9,16 @@ libres de reglas de negocio.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.utils import timezone
 
-from apps.personal.models import Categoria, Grado, Personal
+from apps.personal.models import (
+    Categoria, Grado, Personal, RetiroPersonal, RetiroPersonalItem,
+)
 
 
 @dataclass(frozen=True)
@@ -927,3 +929,164 @@ class ActaCompromisoService:
                 for p in participantes
             ],
         }
+
+
+@dataclass(frozen=True)
+class RetiroPersonalItemDTO:
+    """Estructura de entrada para un efectivo incluido en una baja de personal."""
+
+    personal_id: int
+    observacion: str = ""
+
+
+@dataclass(frozen=True)
+class RetiroPersonalDTO:
+    """Estructura de datos de entrada para una baja de personal."""
+
+    motivo_tipo: str
+    documento_tipo: str
+    documento_numero: str
+    documento_fecha: date
+    motivo: str
+    unidad_destino: str = ""
+    documento_referencia: str = ""
+    observaciones: str = ""
+    registrado_por_id: int | None = None
+    items: tuple[RetiroPersonalItemDTO, ...] = ()
+
+
+class RetiroPersonalService:
+    """Servicio encargado de las bajas de personal (retiro del sistema)."""
+
+    @staticmethod
+    @transaction.atomic
+    def registrar(data: RetiroPersonalDTO) -> RetiroPersonal:
+        """
+        Registra una baja de personal.
+
+        Reglas de negocio:
+        - Debe incluir al menos un efectivo, sin duplicados.
+        - El efectivo debe existir y no estar ya en estado RETIRADO.
+        - No puede retirarse un efectivo con afectaciones activas (equipos en
+          custodia): primero deben devolverse al almacén.
+        - No puede retirarse un efectivo con equipo en servicio sin retorno.
+        - El motivo y el número de documento son obligatorios.
+
+        El efectivo NO se elimina físicamente: pasa a estado RETIRADO para
+        conservar la trazabilidad de sus afectaciones, servicios y actas.
+        """
+        if not data.items:
+            raise ValidationError("Debe incluir al menos un efectivo a dar de baja.")
+
+        ids = [it.personal_id for it in data.items]
+        if len(ids) != len(set(ids)):
+            raise ValidationError("Un efectivo no puede incluirse dos veces en la misma baja.")
+
+        if not data.motivo.strip():
+            raise ValidationError("El motivo de la baja es obligatorio.")
+        if not data.documento_numero.strip():
+            raise ValidationError("El número del documento es obligatorio.")
+        if not data.documento_fecha:
+            raise ValidationError("La fecha del documento es obligatoria.")
+
+        from apps.afectaciones.models import Afectacion
+        from apps.operaciones.models import MovimientoEquipo
+
+        personas = (
+            Personal.objects.select_related("categoria", "grado")
+            .filter(pk__in=ids)
+        )
+        por_id = {p.id: p for p in personas}
+        faltantes = [pid for pid in ids if pid not in por_id]
+        if faltantes:
+            raise ValidationError(
+                [f"No existe personal con id={pid}." for pid in faltantes]
+            )
+
+        bloqueos: list[str] = []
+        for pid in ids:
+            persona = por_id[pid]
+            if persona.estado == Personal.EstadoOperativo.RETIRADO:
+                bloqueos.append(
+                    f"CIP {persona.cip} ({persona.apellidos}, {persona.nombres}) "
+                    "ya se encuentra retirado del sistema."
+                )
+                continue
+            if Afectacion.objects.filter(
+                personal=persona, estado="ACTIVA"
+            ).exists():
+                bloqueos.append(
+                    f"CIP {persona.cip} ({persona.apellidos}, {persona.nombres}) "
+                    "tiene equipos afectados en custodia: deben devolverse antes "
+                    "de la baja."
+                )
+                continue
+            if MovimientoEquipo.objects.filter(
+                personal=persona, estado_salida="EN_SERVICIO"
+            ).exists():
+                bloqueos.append(
+                    f"CIP {persona.cip} ({persona.apellidos}, {persona.nombres}) "
+                    "tiene equipo en servicio sin retorno: debe regularizarse antes "
+                    "de la baja."
+                )
+                continue
+        if bloqueos:
+            raise ValidationError(bloqueos)
+
+        registrado_por = None
+        if data.registrado_por_id:
+            registrado_por = Personal.objects.filter(pk=data.registrado_por_id).first()
+
+        retiro = RetiroPersonal.objects.create(
+            motivo_tipo=data.motivo_tipo,
+            unidad_destino=data.unidad_destino.strip(),
+            documento_tipo=data.documento_tipo,
+            documento_numero=data.documento_numero.strip(),
+            documento_fecha=data.documento_fecha,
+            documento_referencia=data.documento_referencia.strip(),
+            motivo=data.motivo.strip(),
+            observaciones=data.observaciones.strip(),
+            registrado_por=registrado_por,
+        )
+
+        por_observacion = {it.personal_id: (it.observacion or "").strip() for it in data.items}
+        for pid in ids:
+            persona = por_id[pid]
+            afectaciones_previas = Afectacion.objects.filter(personal=persona).exists()
+            novedad_previa = bool(persona.tiene_novedad_pendiente)
+            RetiroPersonalItem.objects.create(
+                retiro=retiro,
+                personal=persona,
+                cip=persona.cip,
+                dni=persona.dni,
+                nombres=persona.nombres,
+                apellidos=persona.apellidos,
+                grado=persona.grado.nombre if persona.grado else "",
+                categoria=persona.categoria.nombre if persona.categoria else "",
+                estado_anterior=persona.estado,
+                estado_nuevo=Personal.EstadoOperativo.RETIRADO,
+                tenia_afectaciones=afectaciones_previas,
+                tenia_novedad=novedad_previa,
+                observacion=por_observacion.get(pid, ""),
+            )
+
+        Personal.objects.filter(pk__in=ids).update(
+            estado=Personal.EstadoOperativo.RETIRADO
+        )
+
+        return retiro
+
+    @staticmethod
+    def listar() -> list[RetiroPersonal]:
+        return list(
+            RetiroPersonal.objects.select_related("registrado_por")
+            .prefetch_related("items")
+            .order_by("-creado_en")
+        )
+
+    @staticmethod
+    def obtener(retiro_id: int) -> RetiroPersonal:
+        try:
+            return RetiroPersonal.objects.select_related("registrado_por").prefetch_related("items").get(pk=retiro_id)
+        except RetiroPersonal.DoesNotExist as exc:
+            raise ValidationError(f"No existe la baja de personal con id={retiro_id}.") from exc
