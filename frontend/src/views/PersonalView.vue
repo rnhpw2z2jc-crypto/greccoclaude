@@ -12,6 +12,7 @@
         ＋ Registrar Efectivo
       </button>
       <button
+        v-if="isAdmin"
         class="font-display uppercase tracking-widest text-sm font-bold bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600 hover:text-white rounded-lg px-5 py-2.5 transition"
         @click="router.push('/personal/bajas')"
       >
@@ -81,7 +82,7 @@
                 Afectaciones
               </button>
               <button
-                v-if="p.estado !== 'RETIRADO'"
+                v-if="isAdmin && p.estado !== 'RETIRADO'"
                 class="font-display uppercase tracking-widest text-[10px] font-bold bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600 hover:text-white rounded px-3 py-1.5 mr-2 transition"
                 @click="router.push(`/personal/bajas/nueva?personal=${p.id}`)"
               >
@@ -238,8 +239,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import http from '../api/http'
 import BadgeEstado from '../components/BadgeEstado.vue'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
+const auth = useAuthStore()
+const isAdmin = computed(() => auth.user?.rol === 'ADMIN')
 
 const personal = ref([])
 const categorias = ref([])

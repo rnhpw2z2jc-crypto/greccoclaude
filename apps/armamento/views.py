@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from apps.core.permissions import PuedeOperar
+from apps.core.permissions import EsAdministrador, PuedeOperar
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -170,7 +170,7 @@ class MovimientoInventarioViewSet(viewsets.ReadOnlyModelViewSet):
         .order_by("-creado_en", "-id")
     )
     serializer_class = MovimientoInventarioSerializer
-    permission_classes = [PuedeOperar]
+    permission_classes = [EsAdministrador]
     filterset_fields = ["tipo", "documento_tipo"]
     search_fields = [
         "motivo",

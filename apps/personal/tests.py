@@ -138,7 +138,7 @@ class RetiroPersonalAPITests(TestCase):
             categoria=self.categoria, grado=self.grado,
         )
         self.user = User.objects.create_user("testuser", password="x")
-        PerfilUsuario.objects.create(user=self.user, rol=PerfilUsuario.Rol.ARMERO)
+        PerfilUsuario.objects.create(user=self.user, rol=PerfilUsuario.Rol.ADMIN)
         self.client.force_authenticate(self.user)
 
     def test_api_registrar_retiro(self) -> None:

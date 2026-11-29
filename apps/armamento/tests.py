@@ -296,7 +296,7 @@ class MovimientoInventarioAPITest(APITestCase):
         self.user = User.objects.create_user(
             username="armero_test", password="ClaveSegura2026"
         )
-        PerfilUsuario.objects.create(user=self.user, rol=PerfilUsuario.Rol.ARMERO)
+        PerfilUsuario.objects.create(user=self.user, rol=PerfilUsuario.Rol.ADMIN)
         self.client = APIClient()
         self.client.force_authenticate(self.user)
 

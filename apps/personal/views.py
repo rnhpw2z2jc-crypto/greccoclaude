@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from apps.core.permissions import PuedeOperar
+from apps.core.permissions import EsAdministrador, PuedeOperar
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -370,7 +370,7 @@ class RetiroPersonalViewSet(viewsets.ReadOnlyModelViewSet):
         .order_by("-creado_en")
     )
     serializer_class = RetiroPersonalSerializer
-    permission_classes = [PuedeOperar]
+    permission_classes = [EsAdministrador]
     filterset_fields = ["motivo_tipo", "documento_tipo"]
     search_fields = [
         "motivo",

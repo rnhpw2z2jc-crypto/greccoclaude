@@ -7,6 +7,7 @@
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <button
+          v-if="isAdmin"
           class="font-display uppercase tracking-widest text-sm font-bold bg-tact-800 hover:bg-tact-700 border border-tact-600 text-slate-200 rounded-lg px-4 py-2.5 transition"
           @click="goMovimientos"
         >
@@ -136,8 +137,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import http from '../api/http'
 import BadgeEstado from '../components/BadgeEstado.vue'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
+const auth = useAuthStore()
+const isAdmin = computed(() => auth.user?.rol === 'ADMIN')
 
 const equipos = ref([])
 const busqueda = ref('')
