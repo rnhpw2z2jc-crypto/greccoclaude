@@ -14,7 +14,12 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 
-from apps.armamento.models import Equipamiento, TipoEquipamiento
+from apps.armamento.models import (
+    Equipamiento,
+    MovimientoInventario,
+    MovimientoInventarioItem,
+    TipoEquipamiento,
+)
 
 
 @admin.register(TipoEquipamiento)
@@ -253,3 +258,52 @@ class EquipamientoAdmin(admin.ModelAdmin):
     @admin.display(description="Tipo")
     def tipo_nombre(self, obj: Equipamiento) -> str:
         return obj.tipo.nombre
+
+
+class MovimientoInventarioItemInline(admin.TabularInline):
+    """Detalle de solo lectura: el movimiento se registra desde la SPA."""
+
+    model = MovimientoInventarioItem
+    extra = 0
+    can_delete = False
+    readonly_fields = (
+        "equipamiento", "tipo_nombre", "modelo", "marca", "numero_serie",
+        "lote_codigo", "cantidad", "estado_anterior", "estado_nuevo",
+    )
+
+    def has_add_permission(self, request, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        return False
+
+
+@admin.register(MovimientoInventario)
+class MovimientoInventarioAdmin(admin.ModelAdmin):
+    """Bitácora de altas y bajas del inventario (solo lectura)."""
+
+    list_display = (
+        "id", "tipo", "documento_tipo", "documento_numero", "documento_fecha",
+        "motivo_corto", "registrado_por", "creado_en",
+    )
+    list_filter = ("tipo", "documento_tipo", "documento_fecha")
+    search_fields = ("motivo", "documento_numero", "documento_referencia")
+    date_hierarchy = "creado_en"
+    list_display_links = None
+    inlines = [MovimientoInventarioItemInline]
+
+    def has_add_permission(self, request) -> bool:
+        # Los movimientos se crean por la API, que aplica las reglas de negocio.
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        # Es evidencia de trazabilidad: no se elimina desde el admin.
+        return False
+
+    @admin.display(description="Motivo")
+    def motivo_corto(self, obj: MovimientoInventario) -> str:
+        texto = (obj.motivo or "").strip().replace("\n", " ")
+        return texto[:60] + ("…" if len(texto) > 60 else "")

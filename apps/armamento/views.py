@@ -10,17 +10,24 @@ from apps.core.permissions import PuedeOperar
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.armamento.models import Equipamiento, TipoEquipamiento
+from apps.armamento.models import Equipamiento, MovimientoInventario, TipoEquipamiento
 from apps.armamento.serializer import (
     ActualizarEquipamientoInputSerializer,
+    AltaMovimientoInputSerializer,
+    BajaMovimientoInputSerializer,
     EquipamientoSerializer,
     IngresoEquipamientoInputSerializer,
+    MovimientoInventarioSerializer,
     TipoEquipamientoSerializer,
 )
 from apps.armamento.services import (
     ActualizarEquipamientoDTO,
+    AltaInventarioItemDTO,
+    BajaInventarioItemDTO,
     EquipamientoService,
     IngresoEquipamientoDTO,
+    MovimientoInventarioService,
+    RegistrarMovimientoDTO,
 )
 
 
@@ -147,3 +154,71 @@ class EquipamientoViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"error": exc.messages}, status=400)
 
         return Response(EquipamientoSerializer(item).data, status=200)
+
+
+class MovimientoInventarioViewSet(viewsets.ReadOnlyModelViewSet):
+    """Historial y registro de ALTAS/BAJAS del inventario.
+
+    - ``GET /api/armamento/movimientos/`` lista los movimientos.
+    - ``POST /api/armamento/movimientos/altas/`` registra un alta (individual o en bloque).
+    - ``POST /api/armamento/movimientos/bajas/`` registra una baja (individual o en bloque).
+    """
+
+    queryset = (
+        MovimientoInventario.objects.select_related("registrado_por")
+        .prefetch_related("items")
+        .order_by("-creado_en", "-id")
+    )
+    serializer_class = MovimientoInventarioSerializer
+    permission_classes = [PuedeOperar]
+    filterset_fields = ["tipo", "documento_tipo"]
+    search_fields = [
+        "motivo",
+        "documento_numero",
+        "documento_referencia",
+        "items__numero_serie",
+        "items__modelo",
+        "items__tipo_nombre",
+    ]
+
+    def filter_queryset(self, queryset):
+        # La búsqueda por ítems produce joins que pueden duplicar filas.
+        return super().filter_queryset(queryset).distinct()
+
+    @action(detail=False, methods=["post"], url_path="altas")
+    def altas(self, request: Request) -> Response:
+        """POST /api/armamento/movimientos/altas/ — ingresa material al inventario."""
+        input_serializer = AltaMovimientoInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+
+        datos = dict(input_serializer.validated_data)
+        items = [AltaInventarioItemDTO(**item) for item in datos.pop("items")]
+        dto = RegistrarMovimientoDTO(items=items, **datos)
+        try:
+            movimiento = MovimientoInventarioService.registrar_alta(dto, request.user)
+        except ValidationError as exc:
+            return Response({"error": exc.messages}, status=400)
+
+        movimiento = self.get_queryset().get(pk=movimiento.pk)
+        return Response(
+            MovimientoInventarioSerializer(movimiento).data, status=201
+        )
+
+    @action(detail=False, methods=["post"], url_path="bajas")
+    def bajas(self, request: Request) -> Response:
+        """POST /api/armamento/movimientos/bajas/ — egresa material del inventario."""
+        input_serializer = BajaMovimientoInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+
+        datos = dict(input_serializer.validated_data)
+        items = [BajaInventarioItemDTO(**item) for item in datos.pop("items")]
+        dto = RegistrarMovimientoDTO(items=items, **datos)
+        try:
+            movimiento = MovimientoInventarioService.registrar_baja(dto, request.user)
+        except ValidationError as exc:
+            return Response({"error": exc.messages}, status=400)
+
+        movimiento = self.get_queryset().get(pk=movimiento.pk)
+        return Response(
+            MovimientoInventarioSerializer(movimiento).data, status=201
+        )

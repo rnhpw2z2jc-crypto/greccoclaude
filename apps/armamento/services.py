@@ -8,12 +8,18 @@ e ítems controlados por stock/lote (Linternas Tácticas).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.armamento.models import Equipamiento, TipoEquipamiento
+from apps.armamento.models import (
+    Equipamiento,
+    MovimientoInventario,
+    MovimientoInventarioItem,
+    TipoEquipamiento,
+)
 
 
 @dataclass(frozen=True)
@@ -201,3 +207,333 @@ class EquipamientoService:
 
         item.save()
         return item
+
+
+# ----------------------------------------------------------------------
+# ALTAS / BAJAS del inventario
+# ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AltaInventarioItemDTO:
+    """Ítem a dar de alta: unidad con serie o lote controlado por stock."""
+
+    tipo_equipamiento_id: int
+    modelo: str
+    marca: str = ""
+    numero_serie: str | None = None
+    cantidad: int = 1
+    lote_codigo: str | None = None
+
+
+@dataclass(frozen=True)
+class BajaInventarioItemDTO:
+    """Ítem existente a dar de baja, total o parcialmente (lotes)."""
+
+    equipamiento_id: int
+    cantidad: int = 1
+
+
+@dataclass(frozen=True)
+class RegistrarMovimientoDTO:
+    """Datos comunes de un movimiento de ALTAS/BAJAS."""
+
+    motivo: str
+    documento_tipo: str
+    documento_numero: str
+    documento_fecha: date
+    documento_referencia: str = ""
+    observaciones: str = ""
+    items: list = field(default_factory=list)
+
+
+class MovimientoInventarioService:
+    """Registra altas y bajas del patrimonio del almacén SAM DIROPESP.
+
+    Un movimiento agrupa uno o varios ítems bajo un mismo motivo y documento
+    sustentatorio, permitiendo operar en bloque (cambios significativos) o de
+    a uno (casos puntuales) sin duplicar la lógica de ``EquipamientoService``.
+    """
+
+    # Estados que impiden dar de baja un equipo: primero debe volver al almacén.
+    ESTADOS_NO_BAJA = frozenset(
+        {
+            Equipamiento.EstadoEquipamiento.ASIGNADO,
+            Equipamiento.EstadoEquipamiento.INTERNADO,
+        }
+    )
+
+    @staticmethod
+    @transaction.atomic
+    def registrar_alta(
+        data: RegistrarMovimientoDTO, usuario=None
+    ) -> MovimientoInventario:
+        """Da de alta material nuevo (unidades con serie o lotes por stock)."""
+        if not data.items:
+            raise ValidationError("Debe incluir al menos un ítem para el alta.")
+
+        movimiento = MovimientoInventarioService._crear_cabecera(
+            MovimientoInventario.Tipo.ALTA, data, usuario
+        )
+
+        for item in data.items:
+            try:
+                tipo = TipoEquipamiento.objects.get(pk=item.tipo_equipamiento_id)
+            except TipoEquipamiento.DoesNotExist as exc:
+                raise ValidationError(
+                    f"El tipo de equipamiento con id={item.tipo_equipamiento_id} no existe."
+                ) from exc
+
+            if tipo.requiere_numero_serie:
+                MovimientoInventarioService._alta_con_serie(movimiento, tipo, item)
+            else:
+                MovimientoInventarioService._alta_sin_serie(movimiento, tipo, item)
+
+        return movimiento
+
+    @staticmethod
+    @transaction.atomic
+    def registrar_baja(
+        data: RegistrarMovimientoDTO, usuario=None
+    ) -> MovimientoInventario:
+        """Da de baja equipos existentes, en bloque o individualmente."""
+        if not data.items:
+            raise ValidationError("Debe incluir al menos un ítem para la baja.")
+
+        ids = [item.equipamiento_id for item in data.items]
+        if len(ids) != len(set(ids)):
+            raise ValidationError(
+                "Un mismo equipo no puede repetirse en el mismo movimiento de baja."
+            )
+
+        movimiento = MovimientoInventarioService._crear_cabecera(
+            MovimientoInventario.Tipo.BAJA, data, usuario
+        )
+
+        for item in data.items:
+            try:
+                equipo = (
+                    Equipamiento.objects.select_for_update()
+                    .select_related("tipo")
+                    .get(pk=item.equipamiento_id)
+                )
+            except Equipamiento.DoesNotExist as exc:
+                raise ValidationError(
+                    f"No existe equipamiento con id={item.equipamiento_id}."
+                ) from exc
+
+            if equipo.estado == Equipamiento.EstadoEquipamiento.BAJA:
+                raise ValidationError(
+                    f"El equipo '{equipo}' ya se encuentra dado de baja."
+                )
+
+            # Un lote puede conservar stock en almacén mientras una parte está
+            # afectada; darlo de baja dejaría unidades en custodia sin respaldo.
+            estado_activa = equipo.afectaciones.model.EstadoAfectacion.ACTIVA
+            if equipo.afectaciones.filter(estado=estado_activa).exists():
+                raise ValidationError(
+                    f"El equipo '{equipo}' tiene una afectación activa: debe ser "
+                    "devuelto al almacén antes de darlo de baja."
+                )
+
+            if equipo.estado in MovimientoInventarioService.ESTADOS_NO_BAJA:
+                raise ValidationError(
+                    f"El equipo '{equipo}' está en estado {equipo.get_estado_display()}: "
+                    "debe ser devuelto al almacén antes de darlo de baja."
+                )
+
+            estado_anterior = equipo.estado
+
+            if equipo.numero_serie:
+                # Las unidades con serie son indivisibles.
+                cantidad = 1
+                equipo.estado = Equipamiento.EstadoEquipamiento.BAJA
+                equipo.save(update_fields=["estado", "actualizado_en"])
+            else:
+                cantidad = item.cantidad
+                if cantidad <= 0:
+                    raise ValidationError(
+                        "La cantidad a dar de baja debe ser mayor a cero."
+                    )
+                stock = equipo.stock_disponible or 0
+                if cantidad > stock:
+                    raise ValidationError(
+                        f"El lote '{equipo}' solo tiene {stock} unidad(es) disponible(s); "
+                        f"no se pueden dar de baja {cantidad}."
+                    )
+                equipo.stock_disponible = stock - cantidad
+                if equipo.stock_disponible == 0:
+                    equipo.estado = Equipamiento.EstadoEquipamiento.BAJA
+                equipo.save(
+                    update_fields=["stock_disponible", "estado", "actualizado_en"]
+                )
+
+            MovimientoInventarioItem.objects.create(
+                movimiento=movimiento,
+                equipamiento=equipo,
+                tipo_nombre=equipo.tipo.nombre,
+                modelo=equipo.modelo,
+                marca=equipo.marca,
+                numero_serie=equipo.numero_serie or "",
+                lote_codigo=equipo.lote_codigo or "",
+                cantidad=cantidad,
+                estado_anterior=estado_anterior,
+                estado_nuevo=equipo.estado,
+            )
+
+        return movimiento
+
+    # ------------------------------------------------------------------
+    # Internos
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _crear_cabecera(
+        tipo: str, data: RegistrarMovimientoDTO, usuario
+    ) -> MovimientoInventario:
+        motivo = (data.motivo or "").strip()
+        documento_numero = (data.documento_numero or "").strip()
+        if not motivo:
+            raise ValidationError("El motivo del movimiento es obligatorio.")
+        if not documento_numero:
+            raise ValidationError("El número del documento sustentatorio es obligatorio.")
+
+        return MovimientoInventario.objects.create(
+            tipo=tipo,
+            motivo=motivo,
+            documento_tipo=data.documento_tipo,
+            documento_numero=documento_numero,
+            documento_fecha=data.documento_fecha,
+            documento_referencia=(data.documento_referencia or "").strip(),
+            observaciones=(data.observaciones or "").strip(),
+            registrado_por=usuario if getattr(usuario, "is_authenticated", False) else None,
+        )
+
+    @staticmethod
+    def _alta_con_serie(
+        movimiento: MovimientoInventario,
+        tipo: TipoEquipamiento,
+        item: AltaInventarioItemDTO,
+    ) -> MovimientoInventarioItem:
+        numero_serie = (item.numero_serie or "").strip()
+        if not numero_serie:
+            raise ValidationError(
+                f"El tipo '{tipo.nombre}' exige número de serie obligatorio."
+            )
+
+        existente = (
+            Equipamiento.objects.select_for_update()
+            .filter(tipo=tipo, numero_serie=numero_serie)
+            .first()
+        )
+
+        if existente is not None:
+            if existente.estado != Equipamiento.EstadoEquipamiento.BAJA:
+                raise ValidationError(
+                    f"Ya existe equipamiento del tipo '{tipo.nombre}' con número de "
+                    f"serie '{numero_serie}'."
+                )
+            # Reingreso de una unidad que había sido dada de baja.
+            estado_anterior = existente.estado
+            existente.estado = Equipamiento.EstadoEquipamiento.DISPONIBLE
+            existente.modelo = item.modelo or existente.modelo
+            existente.marca = item.marca or existente.marca
+            existente.save(
+                update_fields=["estado", "modelo", "marca", "actualizado_en"]
+            )
+            equipo = existente
+        else:
+            estado_anterior = ""
+            equipo = Equipamiento.objects.create(
+                tipo=tipo,
+                modelo=item.modelo,
+                marca=item.marca or "",
+                numero_serie=numero_serie,
+                estado=Equipamiento.EstadoEquipamiento.DISPONIBLE,
+                stock_disponible=None,
+                lote_codigo=None,
+            )
+
+        return MovimientoInventarioItem.objects.create(
+            movimiento=movimiento,
+            equipamiento=equipo,
+            tipo_nombre=tipo.nombre,
+            modelo=equipo.modelo,
+            marca=equipo.marca,
+            numero_serie=equipo.numero_serie or "",
+            lote_codigo="",
+            cantidad=1,
+            estado_anterior=estado_anterior,
+            estado_nuevo=equipo.estado,
+        )
+
+    @staticmethod
+    def _alta_sin_serie(
+        movimiento: MovimientoInventario,
+        tipo: TipoEquipamiento,
+        item: AltaInventarioItemDTO,
+    ) -> MovimientoInventarioItem:
+        if item.numero_serie:
+            raise ValidationError(
+                f"El tipo '{tipo.nombre}' no admite número de serie individual; "
+                "utilice control por stock/lote."
+            )
+
+        cantidad = item.cantidad
+        if cantidad <= 0:
+            raise ValidationError(
+                "La cantidad a dar de alta debe ser mayor a cero para ítems sin serie."
+            )
+
+        lote_codigo = (item.lote_codigo or "").strip() or None
+
+        lote = (
+            Equipamiento.objects.select_for_update()
+            .filter(
+                tipo=tipo,
+                modelo=item.modelo,
+                lote_codigo=lote_codigo,
+                numero_serie__isnull=True,
+            )
+            .first()
+        )
+
+        if lote is not None:
+            estado_anterior = lote.estado
+            lote.stock_disponible = (lote.stock_disponible or 0) + cantidad
+            lote.estado = Equipamiento.EstadoEquipamiento.DISPONIBLE
+            if item.marca:
+                lote.marca = item.marca
+            lote.save(
+                update_fields=[
+                    "stock_disponible",
+                    "estado",
+                    "marca",
+                    "actualizado_en",
+                ]
+            )
+            equipo = lote
+        else:
+            estado_anterior = ""
+            equipo = Equipamiento.objects.create(
+                tipo=tipo,
+                modelo=item.modelo,
+                marca=item.marca or "",
+                numero_serie=None,
+                estado=Equipamiento.EstadoEquipamiento.DISPONIBLE,
+                stock_disponible=cantidad,
+                lote_codigo=lote_codigo,
+            )
+
+        return MovimientoInventarioItem.objects.create(
+            movimiento=movimiento,
+            equipamiento=equipo,
+            tipo_nombre=tipo.nombre,
+            modelo=equipo.modelo,
+            marca=equipo.marca,
+            numero_serie="",
+            lote_codigo=equipo.lote_codigo or "",
+            cantidad=cantidad,
+            estado_anterior=estado_anterior,
+            estado_nuevo=equipo.estado,
+        )

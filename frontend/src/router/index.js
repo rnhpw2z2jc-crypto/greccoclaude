@@ -6,6 +6,8 @@ import EquipamientoView from '../views/EquipamientoView.vue'
 import AreaTecnicaView from '../views/AreaTecnicaView.vue'
 import EquipamientoNuevoView from '../views/EquipamientoNuevoView.vue'
 import EquipamientoEditarView from '../views/EquipamientoEditarView.vue'
+import MovimientosInventarioView from '../views/MovimientosInventarioView.vue'
+import MovimientoInventarioNuevoView from '../views/MovimientoInventarioNuevoView.vue'
 import PersonalView from '../views/PersonalView.vue'
 import PersonalAfectacionesView from '../views/PersonalAfectacionesView.vue'
 import AfectacionesView from '../views/AfectacionesView.vue'
@@ -43,6 +45,8 @@ const router = createRouter({
         { path: 'equipamiento', name: 'equipamiento', component: EquipamientoView },
       { path: 'area-tecnica', name: 'area-tecnica', component: AreaTecnicaView },
         { path: 'equipamiento/nuevo', name: 'equipamiento-nuevo', component: EquipamientoNuevoView },
+        { path: 'equipamiento/movimientos', name: 'equipamiento-movimientos', component: MovimientosInventarioView },
+        { path: 'equipamiento/movimientos/nuevo', name: 'equipamiento-movimientos-nuevo', component: MovimientoInventarioNuevoView },
         { path: 'equipamiento/:id/editar', name: 'equipamiento-editar', component: EquipamientoEditarView },
         { path: 'personal', name: 'personal', component: PersonalView },
         { path: 'personal/:id/afectaciones', name: 'personal-afectaciones', component: PersonalAfectacionesView },

@@ -11,6 +11,7 @@ Regla clave del dominio:
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q, UniqueConstraint
 
@@ -130,3 +131,140 @@ class Equipamiento(models.Model):
         if self.numero_serie:
             return f"{self.tipo.nombre} {self.modelo} - S/N: {self.numero_serie}"
         return f"{self.tipo.nombre} {self.modelo} - Lote: {self.lote_codigo or 's/n'}"
+
+
+class MovimientoInventario(models.Model):
+    """
+    Cabecera de un movimiento de ALTAS/BAJAS del inventario.
+
+    Cada movimiento respalda uno o varios ítems (``MovimientoInventarioItem``)
+    con un único motivo y un único documento sustentatorio, de modo que el
+    alta o baja pueda registrarse en bloque cuando el cambio es significativo
+    o de forma individual cuando el caso lo amerita.
+
+    Este modelo NO reemplaza a ``MovimientoEquipo`` (operaciones): aquel
+    describe la custodia diaria de un equipo afectado; este registra la
+    variación del patrimonio del almacén (ingreso/egreso definitivo).
+    """
+
+    class Tipo(models.TextChoices):
+        ALTA = "ALTA", "Alta"
+        BAJA = "BAJA", "Baja"
+
+    class TipoDocumento(models.TextChoices):
+        ACTA = "ACTA", "Acta"
+        RESOLUCION = "RESOLUCION", "Resolución"
+        ORDEN = "ORDEN", "Orden"
+        OFICIO = "OFICIO", "Oficio"
+        GUIA = "GUIA", "Guía de remisión"
+        OTRO = "OTRO", "Otro"
+
+    tipo: str = models.CharField(
+        max_length=10,
+        choices=Tipo.choices,
+        db_index=True,
+        help_text="ALTA = ingreso de material; BAJA = egreso definitivo del inventario.",
+    )
+    motivo: str = models.TextField(
+        help_text="Motivo por el cual el material ingresa o sale del inventario.",
+    )
+    documento_tipo: str = models.CharField(
+        max_length=20,
+        choices=TipoDocumento.choices,
+        default=TipoDocumento.ACTA,
+        help_text="Tipo de documento que sustenta el movimiento.",
+    )
+    documento_numero: str = models.CharField(
+        max_length=100,
+        help_text="Número o código del documento sustentatorio (Ej: ACTA-2026-0003).",
+    )
+    documento_fecha = models.DateField(
+        help_text="Fecha de emisión del documento sustentatorio.",
+    )
+    documento_referencia: str = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text=(
+            "Ubicación o enlace del documento digitalizado (ej. carpeta compartida, "
+            "URL). Opcional: el sistema no almacena archivos."
+        ),
+    )
+    observaciones: str = models.TextField(blank=True, default="")
+
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="movimientos_inventario",
+        help_text="Usuario que registró el movimiento (ADMIN o ARMERO).",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Movimiento de Inventario"
+        verbose_name_plural = "Movimientos de Inventario (Altas/Bajas)"
+        ordering = ["-creado_en", "-id"]
+        indexes = [
+            models.Index(fields=["tipo", "creado_en"]),
+            models.Index(fields=["documento_numero"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_tipo_display()} {self.documento_numero} ({self.creado_en:%Y-%m-%d})"
+
+    @property
+    def total_unidades(self) -> int:
+        """Suma de unidades afectadas por el movimiento."""
+        return sum(item.cantidad for item in self.items.all())
+
+
+class MovimientoInventarioItem(models.Model):
+    """
+    Detalle de un movimiento de ALTAS/BAJAS.
+
+    Guarda una copia de los datos del equipo (tipo, modelo, marca, serie y
+    lote) al momento del movimiento, para que el histórico conserve valor
+    probatorio aunque después se editen los metadatos del registro vivo.
+    """
+
+    movimiento = models.ForeignKey(
+        MovimientoInventario,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    equipamiento = models.ForeignKey(
+        Equipamiento,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="movimientos_inventario",
+        help_text="Registro vivo del inventario afectado por el movimiento.",
+    )
+
+    # Copia histórica (snapshot) de los datos del equipo.
+    tipo_nombre: str = models.CharField(max_length=100)
+    modelo: str = models.CharField(max_length=100, blank=True, default="")
+    marca: str = models.CharField(max_length=100, blank=True, default="")
+    numero_serie: str = models.CharField(max_length=100, blank=True, default="")
+    lote_codigo: str = models.CharField(max_length=50, blank=True, default="")
+
+    cantidad: int = models.PositiveIntegerField(
+        default=1,
+        help_text="Unidades del ítem afectadas (1 para ítems con número de serie).",
+    )
+    estado_anterior: str = models.CharField(max_length=20, blank=True, default="")
+    estado_nuevo: str = models.CharField(max_length=20, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Ítem de Movimiento de Inventario"
+        verbose_name_plural = "Ítems de Movimiento de Inventario"
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        etiqueta = self.numero_serie or self.lote_codigo or self.modelo
+        return f"{self.get_movimiento_display()} {self.tipo_nombre} {etiqueta}"
+
+    def get_movimiento_display(self) -> str:
+        return self.movimiento.get_tipo_display() if self.movimiento_id else ""

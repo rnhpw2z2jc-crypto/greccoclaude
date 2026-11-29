@@ -344,8 +344,11 @@ class EndpointsReportesTests(OperacionesTestCase):
         from django.contrib.auth.models import User
         from rest_framework.test import APIClient
 
+        from apps.autenticacion.models import PerfilUsuario
+
         self.client = APIClient()
         self.user = User.objects.create_user("testuser", password="x")
+        PerfilUsuario.objects.create(user=self.user, rol=PerfilUsuario.Rol.ARMERO)
         self.client.force_authenticate(self.user)
 
         self.servicio = ServicioDiarioService.abrir(
@@ -442,8 +445,10 @@ class CeleryTasksTests(OperacionesTestCase):
             personal=self.portador,
             equipamiento=self.fusil,
             autorizado_por=self.jefe,
-            hora_salida=timezone.now() - timedelta(hours=5),
-            hora_retorno_prevista=timezone.now() - timedelta(hours=2),
+            hora_salida=timezone.now() - timedelta(hours=6),
+            # Margen amplio: el reloj de Windows puede devolver el mismo
+            # instante en dos llamadas seguidas y el filtro es estricto (<).
+            hora_retorno_prevista=timezone.now() - timedelta(hours=3),
         )
 
         self.assertEqual(alertar_no_retorno(), 1)
@@ -524,7 +529,10 @@ class ImportacionYPlantillasTests(OperacionesTestCase):
         from io import BytesIO
         from openpyxl import Workbook
 
+        from apps.autenticacion.models import PerfilUsuario
+
         self.user = User.objects.create_user("imp", password="x")
+        PerfilUsuario.objects.create(user=self.user, rol=PerfilUsuario.Rol.ARMERO)
         self.Workbook = Workbook
         self.BytesIO = BytesIO
 

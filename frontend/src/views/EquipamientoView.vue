@@ -5,12 +5,20 @@
         <div class="t-kicker mb-1">Registro de material</div>
         <h2 class="t-head">Equipamiento / Armamento</h2>
       </div>
-      <button
-        class="font-display uppercase tracking-widest text-sm font-bold bg-sigarm-600 hover:bg-sigarm-500 text-tact-950 rounded-lg px-5 py-2.5 transition shadow-glow-sm"
-        @click="goNuevo"
-      >
-        ＋ Nuevo Equipamiento
-      </button>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button
+          class="font-display uppercase tracking-widest text-sm font-bold bg-tact-800 hover:bg-tact-700 border border-tact-600 text-slate-200 rounded-lg px-4 py-2.5 transition"
+          @click="goMovimientos"
+        >
+          ⇅ Altas / Bajas
+        </button>
+        <button
+          class="font-display uppercase tracking-widest text-sm font-bold bg-sigarm-600 hover:bg-sigarm-500 text-tact-950 rounded-lg px-5 py-2.5 transition shadow-glow-sm"
+          @click="goNuevo"
+        >
+          ＋ Nuevo Equipamiento
+        </button>
+      </div>
     </div>
 
     <div class="flex flex-wrap gap-3 items-center bg-tact-900/90 border border-tact-700 rounded-xl p-3">
@@ -67,6 +75,13 @@
               <badge-estado :estado="e.estado" />
             </td>
             <td class="py-3 px-5 text-right whitespace-nowrap">
+              <button
+                v-if="!['BAJA', 'ASIGNADO', 'INTERNADO'].includes(e.estado)"
+                class="font-display uppercase tracking-widest text-[10px] font-bold bg-rose-600/20 border border-rose-500/40 text-rose-400 hover:bg-rose-600 hover:text-white rounded px-3 py-1.5 transition mr-1.5"
+                @click="goBaja(e)"
+              >
+                Baja
+              </button>
               <button
                 class="font-display uppercase tracking-widest text-[10px] font-bold bg-sky-600/20 border border-sky-500/40 text-sky-400 hover:bg-sky-600 hover:text-white rounded px-3 py-1.5 transition"
                 @click="goEditar(e)"
@@ -196,5 +211,16 @@ function goNuevo() {
 
 function goEditar(e) {
   router.push(`/equipamiento/${e.id}/editar`)
+}
+
+function goMovimientos() {
+  router.push('/equipamiento/movimientos')
+}
+
+function goBaja(e) {
+  router.push({
+    path: '/equipamiento/movimientos/nuevo',
+    query: { tipo: 'BAJA', equipamiento: e.id },
+  })
 }
 </script>

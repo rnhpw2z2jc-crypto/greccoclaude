@@ -29,6 +29,8 @@ frontend/.vite/
 .env
 .env.*
 !.env.example
+# Notas locales con credenciales de Render/Supabase.
+SIGARM-GRECCOCLAUDE.txt
 
 # ── Editores / sistema ──────────────────────────────────
 .vscode/
