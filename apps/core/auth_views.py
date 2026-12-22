@@ -12,12 +12,25 @@ from __future__ import annotations
 
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
+from django.db import DatabaseError, connection
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
 from django.utils.decorators import method_decorator
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+
+def _autenticar(request, username: str, password: str):
+    """Ejecuta `authenticate` y, si la conexión a la BD estaba rota (p. ej.
+    una conexión inactiva cerrada por el pooler de Supabase), la descarta y
+    reintenta una sola vez con una conexión nueva.
+    """
+    try:
+        return authenticate(request, username=username, password=password)
+    except DatabaseError:
+        connection.close()
+        return authenticate(request, username=username, password=password)
 
 
 def _datos_usuario(user: User) -> dict:
@@ -61,7 +74,7 @@ class LoginView(APIView):
                 {"error": "Usuario y contraseña son obligatorios."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        user = authenticate(request, username=username, password=password)
+        user = _autenticar(request, username, password)
         if user is None:
             return Response(
                 {"error": "Usuario o contraseña incorrectos."},

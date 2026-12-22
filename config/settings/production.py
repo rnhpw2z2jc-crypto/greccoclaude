@@ -28,7 +28,14 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 # ----------------------------------------------------------------------
 # Formato: postgres://usuario:clave@host:5432/nombre?sslmode=require
 DATABASES = {"default": env.db("DATABASE_URL")}
-DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+# Supabase usa un pooler (Supavisor) que puede cerrar conexiones inactivas.
+# Mantener conexiones persistentes con `CONN_MAX_AGE > 0` deja a los workers
+# de gunicorn con conexiones muertas: toda consulta a la BD falla con 500
+# (login, admin, sesiones...) hasta que el proceso se reinicia.
+# Con 0 cada petición abre/cierra su conexión a través del pooler y se activa
+# la comprobación de salud para no reutilizar conexiones rotas.
+DATABASES["default"]["CONN_MAX_AGE"] = 0
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 # ----------------------------------------------------------------------
 # Seguridad detrás de proxy / HTTPS
