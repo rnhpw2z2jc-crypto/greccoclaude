@@ -7,7 +7,10 @@ Expone el invocable WSGI como una variable de nivel de módulo llamada 'applicat
 import os
 from django.core.wsgi import get_wsgi_application
 
-# Establece el archivo de configuración por defecto (usando local para tu desarrollo)
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.local")
+# Gunicorn/WSGI siempre corre en producción (PostgreSQL/Supabase + frontend
+# compilado). Se fuerza el módulo de settings para que una variable de entorno
+# mal configurada en el hosting no haga caer a Django en SQLite (desarrollo).
+# El desarrollo local usa `manage.py runserver`, que sí carga development.py.
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.production"
 
 application = get_wsgi_application()
