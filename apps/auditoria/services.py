@@ -8,6 +8,7 @@ afectaciones) que necesiten reportar un evento crítico.
 
 from __future__ import annotations
 
+import ipaddress
 from dataclasses import dataclass
 
 from django.utils import timezone
@@ -43,13 +44,23 @@ class AuditoriaService:
     """Servicio encargado de la persistencia de bitácoras de auditoría."""
 
     @staticmethod
+    def _ip_valida(valor: str | None) -> str | None:
+        """Normaliza una IP y devuelve ``None`` si no es válida para ``inet``."""
+        if not valor:
+            return None
+        try:
+            return str(ipaddress.ip_address(valor.strip()))
+        except ValueError:
+            return None
+
+    @staticmethod
     def registrar_peticion(data: RegistroAuditoriaDTO) -> RegistroAuditoria:
         return RegistroAuditoria.objects.create(
             personal_id=data.personal_id,
             metodo=data.metodo,
             ruta=data.ruta,
             codigo_respuesta=data.codigo_respuesta,
-            ip_origen=data.ip_origen,
+            ip_origen=AuditoriaService._ip_valida(data.ip_origen),
             user_agent=data.user_agent[:255],
             duracion_ms=data.duracion_ms,
             es_operacion_critica=AuditoriaService.es_operacion_critica(

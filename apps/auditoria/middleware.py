@@ -10,6 +10,8 @@ Se instala en `MIDDLEWARE` durante la FASE 5 (config/settings).
 
 from __future__ import annotations
 
+import ipaddress
+import logging
 import time
 from typing import Callable
 
@@ -17,6 +19,8 @@ from django.http import HttpRequest, HttpResponse
 
 from apps.auditoria.services import AuditoriaService, RegistroAuditoriaDTO
 from apps.autenticacion.services import AutenticacionBiometricaError, AutenticacionService
+
+logger = logging.getLogger(__name__)
 
 HEADER_TOKEN_SESION: str = "X-SIGARM-Token"
 
@@ -49,17 +53,27 @@ class AuditoriaMiddleware:
         # Solo se audita tráfico de la API; se ignoran assets estáticos/admin
         # para no saturar la bitácora con ruido irrelevante.
         if request.path.startswith("/api/"):
-            AuditoriaService.registrar_peticion(
-                RegistroAuditoriaDTO(
-                    metodo=request.method or "GET",
-                    ruta=request.path,
-                    codigo_respuesta=response.status_code,
-                    personal_id=personal_id,
-                    ip_origen=self._obtener_ip_origen(request),
-                    user_agent=request.META.get("HTTP_USER_AGENT", ""),
-                    duracion_ms=duracion_ms,
+            # La auditoría nunca debe tumbar la API: si falla el guardado
+            # (p. ej. un valor de IP no válido), se registra en el log y la
+            # respuesta original se devuelve igual.
+            try:
+                AuditoriaService.registrar_peticion(
+                    RegistroAuditoriaDTO(
+                        metodo=request.method or "GET",
+                        ruta=request.path,
+                        codigo_respuesta=response.status_code,
+                        personal_id=personal_id,
+                        ip_origen=self._obtener_ip_origen(request),
+                        user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                        duracion_ms=duracion_ms,
+                    )
                 )
-            )
+            except Exception:
+                logger.exception(
+                    "No se pudo registrar la auditoría de %s %s",
+                    request.method,
+                    request.path,
+                )
 
         return response
 
@@ -81,8 +95,21 @@ class AuditoriaMiddleware:
 
     @staticmethod
     def _obtener_ip_origen(request: HttpRequest) -> str | None:
-        """Obtiene la IP real del cliente, considerando proxies/balanceadores."""
-        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-        if forwarded_for:
-            return forwarded_for.split(",")[0].strip()
-        return request.META.get("REMOTE_ADDR")
+        """Obtiene la IP real del cliente, considerando proxies/balanceadores.
+
+        Devuelve ``None`` si ningún candidato es una IP válida (por ejemplo
+        valores como ``unknown`` o ``1.2.3.4:5555`` que algunos proxies
+        agregan y que PostgreSQL rechaza en columnas ``inet``).
+        """
+        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR") or ""
+        candidatos = [parte.strip() for parte in forwarded_for.split(",")]
+        candidatos.append((request.META.get("REMOTE_ADDR") or "").strip())
+
+        for candidato in candidatos:
+            if not candidato:
+                continue
+            try:
+                return str(ipaddress.ip_address(candidato))
+            except ValueError:
+                continue
+        return None
