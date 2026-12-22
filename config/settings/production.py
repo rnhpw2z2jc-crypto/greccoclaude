@@ -114,7 +114,11 @@ CORS_ALLOW_CREDENTIALS = True
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        # Sin manifiesto obligatorio: si `collectstatic` no se ejecutó en el
+        # hosting (runtime Python), el admin de Django fallaba con 500 por
+        # "Missing staticfiles manifest entry". CompressedStaticFilesStorage
+        # sirve los archivos comprimidos directamente desde staticfiles/.
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
 
