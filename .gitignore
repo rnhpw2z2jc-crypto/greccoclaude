@@ -22,8 +22,10 @@ db.sqlite3-journal
 
 # ── Frontend ────────────────────────────────────────────
 frontend/node_modules/
-frontend/dist/
 frontend/.vite/
+# frontend/dist/ SÍ se versiona: Render lo necesita ya compilado
+# (en Docker se regenera; en runtime Python evita el error
+#  "El frontend aún no está compilado").
 
 # ── Variables de entorno y secretos ─────────────────────
 .env
